@@ -1,13 +1,10 @@
-import { amountText, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV } from './expenses.js'
+import { amountText, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
 
 const $ = selector => document.querySelector(selector)
 const storageKey = 'saku.v1'
-const rangeKey = 'saku.insightMonths'
 const months = $('#months')
-for (let i = 2; i <= 12; i++) {
-  months.add(new Option(i + ' months', i))
-}
-months.value = '6'
+const years = $('#years')
+const yearlyView = () => location.hash === '#insights' && $('#yearly').checked
 const categories = {
   'Food & drinks': 'food',
   Shopping: 'shopping',
@@ -56,25 +53,41 @@ try {
   const stored = localStorage.getItem(storageKey)
   if (stored) data = JSON.parse(stored)
   else localStorage.setItem(storageKey, JSON.stringify(data))
-
-  const savedMonths = Number(localStorage.getItem(rangeKey))
-  if (savedMonths === 1) {
-    months.value = '2'
-    localStorage.setItem(rangeKey, months.value)
-  } else if (Number.isInteger(savedMonths) && savedMonths >= 2 && savedMonths <= 12) {
-    months.value = savedMonths
-  }
 } catch {
   storageWarning()
 }
 
-months.onchange = () => {
-  try {
-    localStorage.setItem(rangeKey, months.value)
-  } catch {
-    showNotice('The month range will reset when you reload.')
+// Keep the two comparison ranges independent when switching views.
+function setupRange(select, unit, key, initialCount) {
+  for (let i = 2; i <= 12; i++) {
+    select.add(new Option(i + ' ' + unit, i))
   }
-  chartEnd = month
+  select.value = initialCount
+  try {
+    const saved = Number(localStorage.getItem(key))
+    if (Number.isInteger(saved) && saved >= 1 && saved <= 12) {
+      select.value = Math.max(2, saved)
+      if (saved === 1) localStorage.setItem(key, select.value)
+    }
+  } catch {
+    storageWarning()
+  }
+  select.onchange = () => {
+    try {
+      localStorage.setItem(key, select.value)
+    } catch {
+      showNotice('The comparison range will reset when you reload.')
+    }
+    chartEnd = month
+    render()
+  }
+}
+
+setupRange(months, 'months', 'saku.insightMonths', 6)
+setupRange(years, 'years', 'saku.insightYears', 2)
+$('#period-switch').onchange = () => {
+  // Keep the chart in place unless the selection moved to a different year.
+  if (chartEnd.slice(0, 4) !== month.slice(0, 4)) chartEnd = month
   render()
 }
 
@@ -171,37 +184,48 @@ function downloadExpenses(rows) {
 
 const shortMonth = value => monthLabel(value).slice(0, 3) + ' ' + value.slice(0, 4)
 
-function drawInsights() {
-  const history = monthlyHistory(data.expenses, chartEnd, Number(months.value))
-  const start = history[0].value
-  const end = history.at(-1).value
-  const range = shortMonth(start) + ' – ' + shortMonth(end)
-  $('#range').textContent = range + ' · Amounts in RM'
-  drawBars(history)
+function drawInsights(yearly) {
+  months.hidden = yearly
+  years.hidden = !yearly
+  const unit = yearly ? 'year' : 'month'
+  const history = yearly
+    ? yearlyHistory(data.expenses, chartEnd.slice(0, 4), Number(years.value))
+    : monthlyHistory(data.expenses, chartEnd, Number(months.value))
+  const selected = yearly ? month.slice(0, 4) : month
+  for (const item of history) {
+    item.label = yearly ? item.value : shortMonth(item.value)
+    item.selected = item.value === selected
+  }
+  $('#spending-title').textContent = yearly ? 'Yearly spending' : 'Monthly spending'
+  $('#range').textContent = history[0].label + ' – ' + history.at(-1).label + ' · Amounts in RM'
+  $('#bars').setAttribute('aria-label', 'Select a ' + unit + ' to highlight its category breakdown')
+  $('#change-description').textContent = 'Amounts in RM · Change from the previous ' + unit + ' shown below each amount'
+  drawBars(history, yearly)
   drawComparison(history)
 }
 
-function drawBars(history) {
+function drawBars(history, yearly) {
   const max = Math.max(1, ...history.map(item => item.total))
   const bars = $('#bars')
   bars.classList.toggle('dense', history.length > 7)
   bars.replaceChildren()
-  for (const { value, total } of history) {
+  for (const { value, total, label, selected } of history) {
     const button = document.createElement('button')
-    button.setAttribute('aria-pressed', value === month)
-    button.setAttribute('aria-label', monthLabel(value) + ', ' + money(total))
-    button.title = monthLabel(value) + ' · ' + money(total)
+    const fullLabel = yearly ? value : monthLabel(value)
+    button.setAttribute('aria-pressed', selected)
+    button.setAttribute('aria-label', fullLabel + ', ' + money(total))
+    button.title = fullLabel + ' · ' + money(total)
     const amount = document.createElement('strong')
     amount.textContent = amountText(total)
     const bar = document.createElement('span')
     bar.className = 'bar'
     bar.style.setProperty('--share', total / max)
     const caption = document.createElement('span')
-    caption.textContent = shortMonth(value)
+    caption.textContent = label
     button.append(amount, bar, caption)
     button.onclick = () => {
       // Selecting a bar highlights the same column without moving the date range.
-      month = value
+      month = yearly ? value + month.slice(4) : value
       render()
       $('#bars [aria-pressed=true]').focus({ preventScroll: true })
     }
@@ -225,7 +249,7 @@ function drawComparison(history) {
     header.append(th)
   }
   column('Category')
-  for (const item of history) column(shortMonth(item.value), item.value === month)
+  for (const item of history) column(item.label, item.selected)
 
   const body = table.tBodies[0]
   body.replaceChildren()
@@ -239,9 +263,9 @@ function drawComparison(history) {
     for (const item of history) {
       const value = getAmount(item)
       const cell = row.insertCell()
-      cell.dataset.month = shortMonth(item.value)
+      cell.dataset.period = item.label
       cell.textContent = amountText(value)
-      if (item.value === month) cell.className = 'selected'
+      if (item.selected) cell.className = 'selected'
       const change = getChange(item)
       const delta = document.createElement('small')
       const sign = change > 0 ? '+' : change < 0 ? '−' : ''
@@ -266,7 +290,7 @@ function fitComparison() {
   if (!width) return
   table.classList.remove('stacked')
   if (table.scrollWidth <= width) return
-  const count = Number(months.value)
+  const count = table.tHead.rows[0].cells.length - 1
   const rows = Math.ceil(count / Math.max(1, Math.floor(width / 86)))
   table.style.setProperty('--columns', Math.ceil(count / rows))
   table.classList.add('stacked')
@@ -275,10 +299,17 @@ new ResizeObserver(fitComparison).observe($('.comparison-body'))
 
 function render() {
   const view = views[location.hash] || 'Overview'
+  const yearly = yearlyView()
+  const unit = yearly ? 'year' : 'month'
   $('h1').textContent = view
-  $('#month span').textContent = monthLabel(month)
-  $('#prev').disabled = month === '1900-01'
-  $('#next').disabled = month === '9999-12'
+  $('#month span').textContent = yearly ? month.slice(0, 4) : monthLabel(month)
+  $('#month').title = yearly ? 'Choose year' : 'Choose month and year'
+  $('#month-picker').setAttribute('aria-label', $('#month').title)
+  $('#this-month span').textContent = 'This ' + unit
+  $('#prev').setAttribute('aria-label', 'Previous ' + unit)
+  $('#next').setAttribute('aria-label', 'Next ' + unit)
+  $('#prev').disabled = yearly ? month.startsWith('1900-') : month === '1900-01'
+  $('#next').disabled = yearly ? month.startsWith('9999-') : month === '9999-12'
   for (const link of document.querySelectorAll('nav a')) {
     if (views[link.hash] === view) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
@@ -287,7 +318,7 @@ function render() {
   $('.summary').hidden = $('.breakdown').hidden = view !== 'Overview'
   $('.workspace').hidden = view === 'Insights'
   $('.insights').hidden = view !== 'Insights'
-  if (view === 'Insights') return drawInsights()
+  if (view === 'Insights') return drawInsights(yearly)
   const summary = summarize(data.expenses, month)
   chartEnd = month
   if (view === 'Overview') {
@@ -392,12 +423,17 @@ function selectMonth(value) {
   render()
 }
 
-// Browsing years is temporary. Only a month selection changes the dashboard.
+// In Yearly mode, choosing a year finishes the selection in one step.
 function showPeriods(year, choosingYear = false) {
+  const yearly = yearlyView()
   const firstYear = year - (year - 1900) % 12
+  const yearRange = firstYear + ' – ' + (firstYear + 11)
   const step = choosingYear ? 12 : 1
   const heading = $('#picker-year')
-  heading.querySelector('span').textContent = choosingYear ? firstYear + ' – ' + (firstYear + 11) : year
+  heading.hidden = yearly
+  $('#year-range').hidden = !yearly
+  $('#year-range').textContent = yearRange
+  heading.querySelector('span').textContent = choosingYear ? yearRange : year
   heading.title = choosingYear ? 'Show months' : 'Choose year'
   heading.setAttribute('aria-expanded', choosingYear)
   heading.onclick = () => showPeriods(year, !choosingYear)
@@ -416,8 +452,11 @@ function showPeriods(year, choosingYear = false) {
     if (choosingYear) {
       const value = firstYear + i
       button.textContent = value
-      button.setAttribute('aria-pressed', value === year)
+      const selected = value === (yearly ? Number(month.slice(0, 4)) : year)
+      button.setAttribute('aria-pressed', selected)
+      button.autofocus = yearly && selected
       button.onclick = () => {
+        if (yearly) return selectMonth(value + month.slice(4))
         showPeriods(value)
         options.children[Number(month.slice(5)) - 1].focus()
       }
@@ -435,7 +474,7 @@ function showPeriods(year, choosingYear = false) {
 }
 
 picker.addEventListener('beforetoggle', event => {
-  if (event.newState === 'open') showPeriods(Number(month.slice(0, 4)))
+  if (event.newState === 'open') showPeriods(Number(month.slice(0, 4)), yearlyView())
 })
 options.onkeydown = event => {
   const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[event.key]
@@ -445,8 +484,8 @@ options.onkeydown = event => {
   options.children[index + offset]?.focus()
 }
 $('#this-month').onclick = () => selectMonth(currentMonth())
-$('#prev').onclick = () => selectMonth(shiftMonth(month, -1))
-$('#next').onclick = () => selectMonth(shiftMonth(month, 1))
+$('#prev').onclick = () => selectMonth(shiftMonth(month, yearlyView() ? -12 : -1))
+$('#next').onclick = () => selectMonth(shiftMonth(month, yearlyView() ? 12 : 1))
 $('#search').oninput = render
 $('#filter').onchange = render
 $('#add').onclick = () => openExpense()

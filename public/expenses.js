@@ -31,8 +31,9 @@ export function shiftMonth(month, step) {
   return localDate(new Date(year, number - 1 + step, 1)).slice(0, 7)
 }
 
-export function summarize(expenses, month) {
-  const rows = expenses.filter(row => row.date.startsWith(month + '-'))
+// Dates start with either a calendar year (YYYY) or a specific month (YYYY-MM).
+export function summarize(expenses, period) {
+  const rows = expenses.filter(row => row.date.startsWith(period + '-'))
   rows.sort((a, b) => b.date.localeCompare(a.date))
   const byCategory = {}
   let total = 0
@@ -43,16 +44,25 @@ export function summarize(expenses, month) {
   return { rows, byCategory, total }
 }
 
-// Use one ordered list for the chart and the table, including months with no purchases.
 export function monthlyHistory(expenses, end, count) {
   const first = shiftMonth(end, 1 - count)
   const start = first < '1900-01' ? '1900-01' : first
-  // The first visible month may have a comparison just outside the chosen range.
-  let previous = expenses.some(row => row.date < start + '-01')
-    ? summarize(expenses, shiftMonth(start, -1))
+  return spendingHistory(expenses, start, count, shiftMonth)
+}
+
+export function yearlyHistory(expenses, endYear, count) {
+  const start = String(Math.max(1900, Number(endYear) - count + 1))
+  const shiftYear = (year, step) => String(Number(year) + step)
+  return spendingHistory(expenses, start, count, shiftYear)
+}
+
+// The first visible period can have a comparison just outside the chosen range.
+function spendingHistory(expenses, start, count, shift) {
+  let previous = expenses.some(row => row.date < start)
+    ? summarize(expenses, shift(start, -1))
     : null
   return Array.from({ length: count }, (_, i) => {
-    const value = shiftMonth(start, i)
+    const value = shift(start, i)
     const { byCategory, total } = summarize(expenses, value)
     const change = previous ? total - previous.total : 0
     const categoryChanges = {}

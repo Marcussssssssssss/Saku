@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV } from '../public/expenses.js'
+import { localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
 
 test('ringgit and fractional amounts convert to whole sen', () => {
   assert.equal(parseAmount('12'), 1200)
@@ -90,6 +90,37 @@ test('no history and equal spending both have zero change', () => {
   assert.equal(history.at(-1).categoryChanges.Bills, 0)
 })
 
+test('yearly spending groups January through December and compares the prior year', () => {
+  const expenses = [
+    { date: '2023-12-31', category: 'Other', amount: 200 },
+    { date: '2024-01-01', category: 'Bills', amount: 100 },
+    { date: '2024-02-29', category: 'Bills', amount: 50 },
+    { date: '2024-12-31', category: 'Other', amount: 25 },
+    { date: '2025-01-01', category: 'Bills', amount: 150 },
+    { date: '2025-11-01', category: 'Transport', amount: 75 },
+    { date: '2026-01-01', category: 'Transport', amount: 999 }
+  ]
+  const [first, second] = yearlyHistory(expenses, '2025', 2)
+  assert.equal(first.value, '2024')
+  assert.equal(first.total, 175)
+  assert.equal(first.change, -25)
+  assert.deepEqual(first.byCategory, { Bills: 150, Other: 25 })
+  assert.equal(second.value, '2025')
+  assert.equal(second.total, 225)
+  assert.equal(second.change, 50)
+  assert.deepEqual(second.categoryChanges, { Bills: 0, Other: -25, Transport: 75 })
+})
+
+test('yearly totals match the monthly view and include years with no purchases', () => {
+  const { expenses } = sampleData('2026-12-23')
+  const months = monthlyHistory(expenses, '2026-12', 12)
+  const total = months.reduce((sum, entry) => sum + entry.total, 0)
+  const years = yearlyHistory(expenses, '2028', 4)
+  assert.deepEqual(years.map(entry => entry.total), [0, total, 0, 0])
+  assert.deepEqual(years.map(entry => entry.change), [0, 0, -total, 0])
+  assert.equal(years[2].categoryChanges.Bills, -years[1].byCategory.Bills)
+})
+
 test('all selectable ranges stay within the calendar limits', () => {
   for (let size = 2; size <= 12; size++) {
     const start = monthlyHistory([], '1900-01', size)
@@ -98,6 +129,12 @@ test('all selectable ranges stay within the calendar limits', () => {
     assert.equal(end.length, size)
     assert.equal(start[0].value, '1900-01')
     assert.equal(end.at(-1).value, '9999-12')
+    const earlyYears = yearlyHistory([], '1900', size)
+    const lateYears = yearlyHistory([], '9999', size)
+    assert.equal(earlyYears.length, size)
+    assert.equal(lateYears.length, size)
+    assert.equal(earlyYears[0].value, '1900')
+    assert.equal(lateYears.at(-1).value, '9999')
   }
 })
 

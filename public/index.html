@@ -36,10 +36,11 @@
           <button id="picker-year" aria-controls="period-options">
             <span aria-live="polite"></span><svg><use href="./icons.svg#right"/></svg>
           </button>
+          <strong id="year-range" aria-live="polite" hidden></strong>
           <button id="next-year" class="icon"><svg><use href="./icons.svg#right"/></svg></button>
         </div>
         <div id="period-options"></div>
-        <button id="this-month"><svg><use href="./icons.svg#calendar"/></svg>This month</button>
+        <button id="this-month"><svg><use href="./icons.svg#calendar"/></svg><span>This month</span></button>
       </div>
       <button id="add" class="primary"><svg><use href="./icons.svg#plus"/></svg>Add expense</button>
     </div>
@@ -96,10 +97,17 @@
       <section class="panel history">
         <div class="insight-heading">
           <div>
-            <h2>Monthly spending</h2>
+            <h2 id="spending-title">Monthly spending</h2>
             <p id="range" aria-live="polite"></p>
           </div>
-          <select id="months" aria-label="Number of months to compare" aria-controls="bars comparison-table"></select>
+          <div class="history-controls">
+            <div id="period-switch" role="radiogroup" aria-label="Group spending by">
+              <label><input type="radio" name="period" value="month" checked><span>Monthly</span></label>
+              <label><input type="radio" name="period" value="year" id="yearly"><span>Yearly</span></label>
+            </div>
+            <select id="months" aria-label="Number of months to compare" aria-controls="bars comparison-table"></select>
+            <select id="years" aria-label="Number of years to compare" aria-controls="bars comparison-table" hidden></select>
+          </div>
         </div>
         <div id="bars" role="group" aria-label="Select a month to highlight its category breakdown"></div>
       </section>

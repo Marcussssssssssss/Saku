@@ -323,18 +323,48 @@ li + li { border-top: 1px solid #ecf0ee; }
 }
 .insight-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .insights p { margin-top: 4px; font-size: 13px; color: var(--muted); }
-#months {
-  width: auto;
-  height: 38px;
-  font-size: 14px;
+.history-controls { display: flex; align-items: center; gap: 12px; }
+#period-switch {
+  display: flex;
+  background: #f1f5f3;
+  border-radius: 11px;
+  padding: 3px;
+}
+#period-switch label { position: relative; flex: 1; }
+#period-switch input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+#period-switch span {
+  display: grid;
+  place-items: center;
+  min-width: 84px;
+  height: 34px;
+  border-radius: 8px;
+  color: #485f57;
+  font-size: 13px;
+}
+#period-switch label:hover span { background: var(--line); }
+#period-switch input:checked + span { background: var(--primary); color: white; font-weight: 650; }
+#period-switch input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (forced-colors: active) {
+  #period-switch input:checked + span { border: 2px solid Highlight; text-decoration: underline; }
+}
+.history-controls select {
+  width: 116px;
+  height: 40px;
+  font-size: 13px;
   font-weight: 550;
   color: var(--primary);
   padding: 0 29px 0 13px;
   appearance: none;
   background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%2300775c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 14px;
 }
-#months:hover { background-color: #f0faf6; border-color: #8acdb8; }
+.history-controls select:hover { background-color: #f0faf6; border-color: #8acdb8; }
 .history { container-type: inline-size; }
+@container (max-width: 600px) {
+  .history-controls { width: 100%; gap: 8px; justify-content: space-between; }
+  #period-switch { flex: 1; max-width: 230px; }
+  #period-switch span { min-width: 0; height: 38px; }
+  .history-controls select { width: 106px; padding-left: 9px; height: 44px; }
+}
 #bars { margin-top: 20px; display: flex; gap: 6px; height: 218px; }
 #bars button {
   border-radius: 12px;
@@ -347,10 +377,12 @@ li + li { border-top: 1px solid #ecf0ee; }
   padding: 10px 0;
   font-size: 13px;
 }
-#bars button:focus-visible, #months:focus-visible { outline-color: var(--ink); outline-offset: -2px; }
+#bars button:focus-visible, .history-controls select:focus-visible { outline-color: var(--ink); outline-offset: -2px; }
 #bars .bar { width: min(50%,68px); height: calc(74% * var(--share)); border-radius: 8px 8px 0 0; background: #339880; }
 #bars strong { color: var(--ink); font-size: 13px; }
-#bars:not(.dense) strong::before { content: 'RM '; }
+@container (min-width: 601px) {
+  #bars:not(.dense) strong::before { content: 'RM '; }
+}
 #bars.dense { gap: 3px; }
 #bars.dense button, #bars.dense strong { font-size: 12px; }
 #bars button[aria-pressed=false]:hover { background: #fafbfb; box-shadow: inset 0 0 0 1px var(--line); }
@@ -401,14 +433,14 @@ td small { display: block; font-size: 12px; font-weight: 520; color: #617080; }
 .stacked tbody th { grid-column: 1 / -1; font-size: 13px; font-weight: 620; }
 .stacked td { font-size: 13px; text-align: center; border-radius: 8px; }
 .stacked td::before {
-  content: attr(data-month);
+  content: attr(data-period);
   display: block;
   font-size: 11px;
   font-weight: 480;
   margin-bottom: 2px;
   color: var(--muted);
 }
-.stacked td.selected::before { content: '✓\00a0' attr(data-month); color: inherit; font-weight: 700; }
+.stacked td.selected::before { content: '✓\00a0' attr(data-period); color: inherit; font-weight: 700; }
 @container (min-width: 521px) and (max-width: 920px) {
   #bars.dense { height: auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
   #bars.dense button {
@@ -579,9 +611,6 @@ input:focus, select:focus { border-color: var(--primary); outline: 3px solid var
   .dialog-buttons button { padding-inline: 11px; font-size: 13px; }
   .dialog-buttons .restore { padding: 0; gap: 4px; }
   .restore svg { width: 15px; }
-  .insight-heading { align-items: flex-start; position: relative; }
-  .insight-heading h2 { padding: 5px 112px 5px 0; }
-  #months { position: absolute; right: 0; top: 0; font-size: 13px; padding-left: 9px; height: 35px; }
   .insights p { font-size: 12px; }
   #bars { height: auto; margin-top: 14px; flex-direction: column; gap: 2px; }
   #bars button {
@@ -595,7 +624,7 @@ input:focus, select:focus { border-color: var(--primary); outline: 3px solid var
     border-radius: 8px;
   }
   #bars strong { order: 1; text-align: right; font-size: 12px; }
-  #bars.dense strong::before { content: 'RM '; }
+  #bars strong::before { content: 'RM '; }
   #bars span:last-child { order: -1; }
   #bars .bar { width: calc(100% * var(--share)); height: 13px; border-radius: 0 5px 5px 0; }
   #comparison-table { font-size: 12px; }

@@ -1,6 +1,6 @@
 # Saku
 
-Track spending in Malaysian ringgit (RM), set a monthly budget and compare 2 to 12 months of expenses. Filter purchases by name or category and export the results as a CSV file.
+Track spending in Malaysian ringgit (RM), set a monthly budget and compare 2 to 12 months or calendar years in Insights. Filter purchases by name or category and export the results as a CSV file.
 
 [Live demo](https://marcussssssssssss.github.io/Saku/) · [Docker check](https://github.com/Marcussssssssssss/Saku/actions/workflows/check.yml)
 
