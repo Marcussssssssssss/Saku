@@ -121,14 +121,14 @@
 
   <template id="entry">
     <li>
-      <button class="entry" title="Edit or delete expense">
+      <button class="entry" title="Edit expense" aria-haspopup="dialog">
         <span class="tile"><svg><use/></svg></span>
         <span class="description">
           <strong></strong>
-          <span class="details"><span class="category"></span> · <time></time></span>
+          <span class="details"><span class="category"></span> <time></time></span>
         </span>
         <span class="amount"></span>
-        <svg class="chevron"><use href="./icons.svg#right"/></svg>
+        <svg class="edit-icon" aria-hidden="true"><use href="./icons.svg#edit"/></svg>
       </button>
     </li>
   </template>

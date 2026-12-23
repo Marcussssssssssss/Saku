@@ -21,6 +21,13 @@
   --rail: clamp(203px, 17.3vw, 254px);
   --gap: 22px;
   --pad: clamp(20px, 2.1vw, 30px);
+  scrollbar-gutter: stable;
+}
+
+/* Keep the page width steady when filtering. Retain the scrollbar in high contrast mode. */
+@media (forced-colors: none) {
+  :root { scrollbar-width: none; }
+  :root::-webkit-scrollbar { display: none; }
 }
 
 * { box-sizing: border-box; }
@@ -277,10 +284,15 @@ li + li { border-top: 1px solid #ecf0ee; }
 .tile svg { width: 21px; height: 21px; }
 .description { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .description strong, .amount { font-weight: 615; font-size: 15px; }
-.details { display: block; font-weight: 440; color: var(--muted); margin-top: 2px; font-size: 13px; }
+.details { display: block; container-type: inline-size; font-weight: 440; color: var(--muted); margin-top: 2px; font-size: 13px; }
+.details time::before { content: '· '; }
+@container (max-width: 14em) {
+  .details time { display: block; }
+  .details time::before { content: none; }
+}
 .amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.chevron { color: #92a19b; width: 16px; }
-.entry:hover .chevron { color: var(--primary); }
+.edit-icon { width: 18px; height: 18px; color: var(--muted); }
+.entry:is(:hover, :focus-visible) .edit-icon { color: var(--primary); }
 #empty { text-align: center; padding: 60px 20px; color: var(--muted); }
 
 /* Category chart */
@@ -582,7 +594,7 @@ input:focus, select:focus { border-color: var(--primary); outline: 3px solid var
   #legend a { padding-block: 9px; font-size: 14px; }
   #legend span { font-size: 13px; }
   .entry { gap: 11px; }
-  .chevron { display: none; }
+  .edit-icon { width: 16px; height: 16px; }
   .fields { grid-template-columns: 1fr; gap: 0; }
   .dialog-buttons { gap: 8px; }
   .dialog-buttons button { padding-inline: 11px; font-size: 13px; }
