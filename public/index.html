@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#064738">
+  <title>Saku | Expense tracker</title>
+  <link rel="icon" href="./logo.svg">
+  <link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="sidebar">
+    <a href="#overview" class="brand"><img src="./logo.svg" width="40" height="40" alt="">Saku</a>
+    <nav aria-label="Main">
+      <a href="#overview" aria-current="page"><svg><use href="./icons.svg#overview"/></svg>Overview</a>
+      <a href="#expenses"><svg><use href="./icons.svg#receipt"/></svg>Expenses</a>
+      <a href="#insights"><svg><use href="./icons.svg#insights"/></svg>Insights</a>
+    </nav>
+    <button id="settings" aria-label="Settings" title="Settings"><svg><use href="./icons.svg#settings"/></svg><span>Settings</span></button>
+    <div id="status" role="status"><svg><use href="./icons.svg#saved"/></svg>Saved locally</div>
+  </header>
+
+  <main>
+    <div class="heading">
+      <h1>Overview</h1>
+      <div class="month-nav">
+        <button id="prev" aria-label="Previous month"><svg><use href="./icons.svg#left"/></svg></button>
+        <button id="month" title="Choose month and year" popovertarget="month-picker" aria-haspopup="dialog">
+          <svg><use href="./icons.svg#calendar"/></svg><span aria-live="polite"></span>
+        </button>
+        <button id="next" aria-label="Next month"><svg><use href="./icons.svg#right"/></svg></button>
+      </div>
+      <div id="month-picker" popover role="dialog" aria-label="Choose month and year">
+        <div class="year-nav">
+          <button id="prev-year" class="icon"><svg><use href="./icons.svg#left"/></svg></button>
+          <button id="picker-year" aria-controls="period-options">
+            <span aria-live="polite"></span><svg><use href="./icons.svg#right"/></svg>
+          </button>
+          <button id="next-year" class="icon"><svg><use href="./icons.svg#right"/></svg></button>
+        </div>
+        <div id="period-options"></div>
+        <button id="this-month"><svg><use href="./icons.svg#calendar"/></svg>This month</button>
+      </div>
+      <button id="add" class="primary"><svg><use href="./icons.svg#plus"/></svg>Add expense</button>
+    </div>
+
+    <section class="summary" aria-label="Monthly spending">
+      <img class="skyline" src="./kuala-lumpur.webp" width="2172" height="724" alt="">
+      <div class="totals">
+        <h2>Total spent</h2>
+        <strong id="spent"></strong>
+        <p id="comparison" hidden>
+          <span><svg><use href="./icons.svg#trend"/></svg><b></b></span> vs last month
+        </p>
+      </div>
+      <div class="budget">
+        <div>
+          <button id="budget-edit" aria-label="Edit monthly budget" title="Edit monthly budget">
+            Monthly budget <svg><use href="./icons.svg#edit"/></svg>
+          </button>
+          <strong id="limit"></strong>
+        </div>
+        <progress id="meter" aria-label="Monthly budget spent"></progress>
+        <div class="budget-detail"><span id="remaining"></span><span id="used"></span></div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel expenses">
+        <div class="list-heading">
+          <h2>Recent expenses</h2>
+          <a href="#expenses" id="view-all">View all <svg><use href="./icons.svg#arrow"/></svg></a>
+          <button id="download" class="secondary" title="Download the expenses shown below" hidden>
+            <svg><use href="./icons.svg#download"/></svg>Export CSV
+          </button>
+        </div>
+        <div id="filters" hidden>
+          <label><svg><use href="./icons.svg#search"/></svg><input type="search" id="search" aria-label="Search expenses" autocomplete="off" placeholder="Search expenses"></label>
+          <select id="filter" aria-label="Filter by category"><option value="">All categories</option></select>
+        </div>
+        <ul id="entries" aria-label="Expenses"></ul>
+        <p id="empty" hidden></p>
+      </section>
+
+      <section class="panel breakdown">
+        <h2>Spending by category</h2>
+        <div class="gauge">
+          <div class="arc"></div>
+          <strong id="count"></strong><span id="unit"></span>
+        </div>
+        <div id="legend"></div>
+      </section>
+    </div>
+
+    <div id="insights" hidden>
+      <section class="panel history">
+        <h2>Monthly spending</h2>
+        <p>Select a month to see how its spending changed.</p>
+        <div id="bars"></div>
+      </section>
+      <section class="panel changes">
+        <h2>Category comparison</h2>
+        <p id="range"></p>
+        <table>
+          <thead><tr><th>Category</th><th id="earlier"></th><th id="later"></th><th>Change</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </div>
+    <noscript>Turn on JavaScript to use Saku.</noscript>
+  </main>
+
+  <template id="entry">
+    <li>
+      <button class="entry" title="Edit or delete expense">
+        <span class="tile"><svg><use/></svg></span>
+        <span class="description">
+          <strong></strong>
+          <span class="details"><span class="category"></span> · <time></time></span>
+        </span>
+        <span class="amount"></span>
+        <svg class="chevron"><use href="./icons.svg#right"/></svg>
+      </button>
+    </li>
+  </template>
+
+  <dialog id="expense-dialog" aria-labelledby="form-title">
+    <form id="expense-form">
+      <div class="dialog-heading">
+        <h2 id="form-title">Add expense</h2>
+        <button class="icon close" type="button" aria-label="Close"><svg><use href="./icons.svg#close"/></svg></button>
+      </div>
+      <label>Expense name
+        <input id="name" required maxlength="60" autofocus autocomplete="off" pattern=".*\S.*" title="Enter an expense name">
+      </label>
+      <label>Amount (RM)
+        <input id="amount" inputmode="decimal" required autocomplete="off">
+      </label>
+      <div class="fields">
+        <label>Category <select id="category"></select></label>
+        <label>Date <input type="date" id="date" min="1900-01-01" max="9999-12-31" required></label>
+      </div>
+      <div class="dialog-buttons">
+        <button type="button" id="remove" class="restore"><svg><use href="./icons.svg#delete"/></svg>Delete</button>
+        <button type="button" class="close secondary">Cancel</button>
+        <button class="primary" id="save">Add expense</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="preferences" aria-labelledby="preferences-title">
+    <form id="budget-form">
+      <div class="dialog-heading">
+        <h2 id="preferences-title">Settings</h2>
+        <button class="icon close" type="button" aria-label="Close"><svg><use href="./icons.svg#close"/></svg></button>
+      </div>
+      <label>Monthly budget (RM)
+        <input id="budget" inputmode="decimal" required autocomplete="off" autofocus aria-describedby="budget-hint">
+      </label>
+      <p id="budget-hint">This budget applies to every month. Your expenses stay in this browser. Please use sample data only.</p>
+      <div class="dialog-buttons">
+        <button type="button" class="restore" id="reset">Reset sample data</button>
+        <button class="primary">Save budget</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <form method="dialog" class="dialog-buttons">
+      <button value="cancel" class="secondary" autofocus>Cancel</button>
+      <button value="ok" id="confirm-action" class="primary danger"></button>
+    </form>
+  </dialog>
+  <div id="notice" role="status"></div>
+</body>
+</html>

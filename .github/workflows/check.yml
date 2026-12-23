@@ -1,0 +1,55 @@
+name: Test Saku in Docker and publish the demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run the expense tests
+        run: node --test tests/*.test.js
+      - name: Build and start the app
+        run: |
+          docker build -t saku .
+          docker run -d --name saku -p 127.0.0.1:3000:8080 saku
+      - name: Check the page and assets through the published port
+        run: |
+          # Docker can publish the port before Node is ready to answer.
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 \
+            http://127.0.0.1:3000/ -o "$RUNNER_TEMP/index.html"
+          grep -F '<title>Saku' "$RUNNER_TEMP/index.html"
+          for file in app.js expenses.js styles.css kuala-lumpur.webp inter.woff2 icons.svg logo.svg; do
+            curl -fsS "http://127.0.0.1:3000/$file" -o /dev/null
+          done
+      - name: Print server logs and stop the container
+        if: always()
+        run: |
+          docker logs saku
+          docker rm -f saku
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
