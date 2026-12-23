@@ -1,7 +1,13 @@
-import { localDate, money, parseAmount, sampleData, shiftMonth, summarize, toCSV } from './expenses.js'
+import { amountText, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV } from './expenses.js'
 
 const $ = selector => document.querySelector(selector)
 const storageKey = 'saku.v1'
+const rangeKey = 'saku.insightMonths'
+const months = $('#months')
+for (let i = 1; i <= 12; i++) {
+  months.add(new Option(i === 1 ? '1 month' : i + ' months', i))
+}
+months.value = '6'
 const categories = {
   'Food & drinks': 'food',
   Shopping: 'shopping',
@@ -50,11 +56,23 @@ function save(message) {
 }
 
 try {
+  const savedMonths = Number(localStorage.getItem(rangeKey))
+  if (Number.isInteger(savedMonths) && savedMonths >= 1 && savedMonths <= 12) months.value = savedMonths
   const stored = localStorage.getItem(storageKey)
   if (stored) data = JSON.parse(stored)
   else localStorage.setItem(storageKey, JSON.stringify(data))
 } catch {
   storageWarning()
+}
+
+months.onchange = () => {
+  try {
+    localStorage.setItem(rangeKey, months.value)
+  } catch {
+    showNotice('The month range will reset when you reload.')
+  }
+  chartEnd = month
+  render()
 }
 
 function drawSummary(total) {
@@ -148,57 +166,113 @@ function downloadExpenses(rows) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-function drawInsights(summary) {
-  // Keep the bars in place while comparing months within the same six-month window.
-  if (month > chartEnd || month < shiftMonth(chartEnd, -5)) chartEnd = month
-  const history = []
-  for (let i = 5; i >= 0; i--) {
-    const value = shiftMonth(chartEnd, -i)
-    if (value >= '1900-01') history.push({ value, total: summarize(data.expenses, value).total })
-  }
+const shortMonth = value => monthLabel(value).slice(0, 3) + ' ' + value.slice(0, 4)
+
+function drawInsights() {
+  const history = monthlyHistory(data.expenses, chartEnd, Number(months.value))
+  const start = history[0].value
+  const end = history.at(-1).value
+  const range = start === end ? monthLabel(end) : shortMonth(start) + ' – ' + shortMonth(end)
+  $('#range').textContent = range + ' · Amounts in RM'
+  drawBars(history)
+  drawComparison(history)
+}
+
+function drawBars(history) {
   const max = Math.max(1, ...history.map(item => item.total))
-  $('#bars').replaceChildren()
+  const bars = $('#bars')
+  bars.classList.toggle('dense', history.length > 7)
+  bars.replaceChildren()
   for (const { value, total } of history) {
     const button = document.createElement('button')
-    const label = monthLabel(value)
     button.setAttribute('aria-pressed', value === month)
-    button.setAttribute('aria-label', label + ', ' + money(total))
-    button.title = label + ' · ' + money(total)
+    button.setAttribute('aria-label', monthLabel(value) + ', ' + money(total))
+    button.title = monthLabel(value) + ' · ' + money(total)
     const amount = document.createElement('strong')
-    amount.textContent = money(total)
+    amount.textContent = amountText(total)
     const bar = document.createElement('span')
     bar.className = 'bar'
     bar.style.setProperty('--share', total / max)
     const caption = document.createElement('span')
-    caption.textContent = label.slice(0, 3) + ' ' + value.slice(0, 4)
+    caption.textContent = shortMonth(value)
     button.append(amount, bar, caption)
     button.onclick = () => {
-      selectMonth(value)
+      // Selecting a bar highlights the same column without moving the date range.
+      month = value
+      render()
       $('#bars [aria-pressed=true]').focus({ preventScroll: true })
     }
-    $('#bars').append(button)
+    bars.append(button)
   }
+}
 
+function drawComparison(history) {
+  const selected = history.findIndex(item => item.value === month)
   const previous = shiftMonth(month, -1)
-  const last = summarize(data.expenses, previous)
-  $('#earlier').textContent = monthLabel(previous)
-  $('#later').textContent = monthLabel(month)
-  $('#range').textContent = monthLabel(previous) + ' → ' + monthLabel(month)
-  $('tbody').replaceChildren()
-  const comparison = (name, before, now) => {
-    const row = $('tbody').insertRow()
-    const change = now - before
-    const difference = change === 0 ? '—' : (change > 0 ? '+' : '−') + money(Math.abs(change))
-    for (const text of [name, money(before), money(now), difference]) row.insertCell().textContent = text
-    row.lastChild.className = change > 0 ? 'increase' : change < 0 ? 'decrease' : ''
+  const last = history[selected - 1] ?? summarize(data.expenses, previous)
+  const showChange = month !== '1900-01'
+  $('#change-description').textContent = showChange
+    ? 'Amounts in RM · Change in ' + shortMonth(month) + ' vs ' + shortMonth(previous)
+    : 'Amounts in RM'
+
+  const table = $('#comparison-table')
+  table.classList.toggle('dense', history.length > 7)
+  const header = table.tHead.rows[0]
+  header.replaceChildren()
+  const column = (text, active = false) => {
+    const th = document.createElement('th')
+    th.scope = 'col'
+    th.textContent = text
+    if (active) th.className = 'selected'
+    header.append(th)
+  }
+  column('Category')
+  for (const item of history) column(shortMonth(item.value), item.value === month)
+
+  const body = table.tBodies[0]
+  body.replaceChildren()
+  function addRow(name, getAmount) {
+    const row = body.insertRow()
+    const label = document.createElement('th')
+    label.scope = 'row'
+    label.textContent = name
+    if (categories[name]) label.style.setProperty('--dot', 'var(--' + categories[name] + ')')
+    row.append(label)
+    for (const item of history) {
+      const value = getAmount(item)
+      const cell = row.insertCell()
+      cell.dataset.month = shortMonth(item.value)
+      cell.textContent = amountText(value)
+      if (item.value !== month) continue
+      cell.className = 'selected'
+      const change = value - getAmount(last)
+      if (!showChange || !change) continue
+      const delta = document.createElement('small')
+      delta.textContent = (change > 0 ? '+' : '−') + amountText(Math.abs(change))
+      delta.className = change > 0 ? 'increase' : 'decrease'
+      cell.append(delta)
+    }
   }
   for (const name of Object.keys(categories)) {
-    const before = last.byCategory[name] || 0
-    const now = summary.byCategory[name] || 0
-    if (before || now) comparison(name, before, now)
+    if (history.some(item => item.byCategory[name])) addRow(name, item => item.byCategory[name] || 0)
   }
-  comparison('Total', last.total, summary.total)
+  addRow('Total', item => item.total)
+  fitComparison()
 }
+
+// When the table can't fit, group the same cells into evenly sized rows per category.
+function fitComparison() {
+  const table = $('#comparison-table')
+  const width = table.parentElement.clientWidth
+  if (!width) return
+  table.classList.remove('stacked')
+  if (table.scrollWidth <= width) return
+  const count = Number(months.value)
+  const rows = Math.ceil(count / Math.max(1, Math.floor(width / 86)))
+  table.style.setProperty('--columns', Math.ceil(count / rows))
+  table.classList.add('stacked')
+}
+new ResizeObserver(fitComparison).observe($('.comparison-body'))
 
 function render() {
   const view = views[location.hash] || 'Overview'
@@ -211,11 +285,11 @@ function render() {
     else link.removeAttribute('aria-current')
   }
 
-  const summary = summarize(data.expenses, month)
   $('.summary').hidden = $('.breakdown').hidden = view !== 'Overview'
   $('.workspace').hidden = view === 'Insights'
-  $('#insights').hidden = view !== 'Insights'
-  if (view === 'Insights') return drawInsights(summary)
+  $('.insights').hidden = view !== 'Insights'
+  if (view === 'Insights') return drawInsights()
+  const summary = summarize(data.expenses, month)
   chartEnd = month
   if (view === 'Overview') {
     drawSummary(summary.total)
@@ -259,6 +333,7 @@ $('#expense-form').onsubmit = event => {
   if (editing) Object.assign(editing, expense)
   else data.expenses.unshift(expense)
   month = expense.date.slice(0, 7)
+  chartEnd = month
   clearFilters()
   $('#expense-dialog').close()
   save(editing ? 'Expense updated' : 'Expense added')
@@ -302,6 +377,7 @@ function confirmAction(title, message, action, onConfirm) {
 $('#reset').onclick = () => confirmAction('Reset sample data?', 'This replaces all your expenses and budget in this browser with the original examples.', 'Reset', () => {
   data = sampleData()
   month = currentMonth()
+  chartEnd = month
   clearFilters()
   $('#preferences').close()
   save('Sample data restored')
@@ -312,6 +388,7 @@ const options = $('#period-options')
 
 function selectMonth(value) {
   month = value
+  chartEnd = month
   if (picker.matches(':popover-open')) picker.hidePopover()
   render()
 }

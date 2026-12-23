@@ -12,8 +12,12 @@ const format = new Intl.NumberFormat('en-MY', {
   maximumFractionDigits: 2
 })
 
+export function amountText(sen) {
+  return format.format(sen / 100)
+}
+
 export function money(sen) {
-  return 'RM ' + format.format(sen / 100)
+  return 'RM ' + amountText(sen)
 }
 
 // Keep calendar dates in local time, including around midnight.
@@ -39,6 +43,17 @@ export function summarize(expenses, month) {
   return { rows, byCategory, total }
 }
 
+// Use one ordered list for the chart and the table, including months with no purchases.
+export function monthlyHistory(expenses, end, count) {
+  const first = shiftMonth(end, 1 - count)
+  const start = first < '1900-01' ? '1900-01' : first
+  return Array.from({ length: count }, (_, i) => {
+    const value = shiftMonth(start, i)
+    const { byCategory, total } = summarize(expenses, value)
+    return { value, byCategory, total }
+  })
+}
+
 export function sampleData(today = localDate()) {
   const month = today.slice(0, 7)
   const previous = shiftMonth(month, -1)
@@ -62,13 +77,13 @@ export function sampleData(today = localDate()) {
     name, category, amount,
     date: month + '-' + String(Math.max(1, day - index)).padStart(2, '0')
   }))
-  // Five earlier months of sample purchases for the spending chart.
+  // The current month and eleven earlier months make up a full year of examples.
   const history = [
-    ['Monthly groceries', 'Food & drinks', [54000, 48300, 32700, 53800, 47200]],
-    ['Online shopping', 'Shopping', [39900, 16900, 21300, 49000, 23500]],
-    ['Petrol', 'Transport', [21000, 18000, 15200, 27100, 17400]],
-    ['Utilities', 'Bills', [16800, 17200, 16900, 16700, 18200]],
-    ['Movie tickets', 'Entertainment', [12950, 9200, 5800, 13800, 10300]]
+    ['Monthly groceries', 'Food & drinks', [54000, 48300, 32700, 53800, 47200, 52900, 41700, 42800, 37600, 45300, 49600]],
+    ['Online shopping', 'Shopping', [39900, 16900, 21300, 49000, 23500, 31200, 15600, 40100, 17200, 20800, 36800]],
+    ['Petrol', 'Transport', [21000, 18000, 15200, 27100, 17400, 21200, 16900, 21000, 16300, 21700, 17500]],
+    ['Utilities', 'Bills', [16800, 17200, 16900, 16700, 18200, 17700, 15700, 17200, 14500, 15400, 16700]],
+    ['Movie tickets', 'Entertainment', [12950, 9200, 5800, 13800, 10300, 8100, 9200, 10500, 4400, 11300, 7800]]
   ]
   history.forEach(([name, category, amounts], index) => {
     amounts.forEach((amount, offset) => {

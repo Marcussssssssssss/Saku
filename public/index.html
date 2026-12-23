@@ -94,19 +94,26 @@
       </section>
     </div>
 
-    <div id="insights" hidden>
+    <div class="insights" hidden>
       <section class="panel history">
-        <h2>Monthly spending</h2>
-        <p>Select a month to see how its spending changed.</p>
-        <div id="bars"></div>
+        <div class="insight-heading">
+          <div>
+            <h2>Monthly spending</h2>
+            <p id="range" aria-live="polite"></p>
+          </div>
+          <select id="months" aria-label="Number of months to compare" aria-controls="bars comparison-table"></select>
+        </div>
+        <div id="bars" role="group" aria-label="Select a month to highlight its category breakdown"></div>
       </section>
       <section class="panel changes">
-        <h2>Category comparison</h2>
-        <p id="range"></p>
-        <table>
-          <thead><tr><th>Category</th><th id="earlier"></th><th id="later"></th><th>Change</th></tr></thead>
-          <tbody></tbody>
-        </table>
+        <h2 id="comparison-title">Category comparison</h2>
+        <p id="change-description"></p>
+        <div class="comparison-body">
+          <table id="comparison-table" aria-labelledby="comparison-title" aria-describedby="change-description">
+            <thead><tr></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </section>
     </div>
     <noscript>Turn on JavaScript to use Saku.</noscript>

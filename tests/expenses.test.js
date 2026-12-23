@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localDate, money, parseAmount, sampleData, shiftMonth, summarize, toCSV } from '../public/expenses.js'
+import { localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV } from '../public/expenses.js'
 
 test('ringgit and fractional amounts convert to whole sen', () => {
   assert.equal(parseAmount('12'), 1200)
@@ -45,10 +45,46 @@ test('dates sort newest first without changing the saved order', () => {
   assert.deepEqual(summarize(rows, '2026-06'), { rows: [], byCategory: {}, total: 0 })
 })
 
-test('sample history gives six months of totals across a year boundary', () => {
+test('the sample year includes the same totals as the six-month view', () => {
   const { expenses } = sampleData('2026-02-11')
-  const totals = Array.from({ length: 7 }, (_, i) => summarize(expenses, shiftMonth('2026-02', -i)).total)
-  assert.deepEqual(totals, [124850, 144650, 109600, 91900, 160400, 116600, 0])
+  const year = monthlyHistory(expenses, '2026-02', 12)
+  assert.equal(year.length, 12)
+  assert.equal(year[0].value, '2025-03')
+  assert.equal(year.at(-1).value, '2026-02')
+  const halfYear = monthlyHistory(expenses, '2026-02', 6)
+  assert.deepEqual(halfYear, year.slice(-6))
+  assert.deepEqual(halfYear.map(item => item.total), [116600, 160400, 91900, 109600, 144650, 124850])
+  for (const item of year) {
+    assert.ok(item.total > 0)
+    assert.equal(Object.values(item.byCategory).reduce((a, b) => a + b, 0), item.total)
+  }
+})
+
+test('history preserves empty months and categories used only at the start of the range', () => {
+  const expenses = [
+    { date: '2025-12-31', category: 'Other', amount: 450 },
+    { date: '2026-02-01', category: 'Transport', amount: 100 },
+    { date: '2026-02-01', category: 'Transport', amount: 40 }
+  ]
+  assert.deepEqual(monthlyHistory(expenses, '2026-02', 3), [
+    { value: '2025-12', byCategory: { Other: 450 }, total: 450 },
+    { value: '2026-01', byCategory: {}, total: 0 },
+    { value: '2026-02', byCategory: { Transport: 140 }, total: 140 }
+  ])
+  assert.deepEqual(monthlyHistory(expenses, '2026-01', 1), [
+    { value: '2026-01', byCategory: {}, total: 0 }
+  ])
+})
+
+test('all selectable ranges stay within the calendar limits', () => {
+  for (let size = 1; size <= 12; size++) {
+    const start = monthlyHistory([], '1900-01', size)
+    const end = monthlyHistory([], '9999-12', size)
+    assert.equal(start.length, size)
+    assert.equal(end.length, size)
+    assert.equal(start[0].value, '1900-01')
+    assert.equal(end.at(-1).value, '9999-12')
+  }
 })
 
 test('CSV preserves exact amounts, escapes quotes and protects formula-like names', () => {
