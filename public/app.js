@@ -1,4 +1,4 @@
-import { amountText, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
+import { amountText, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
 
 const $ = selector => document.querySelector(selector)
 const storageKey = 'saku.v1'
@@ -25,7 +25,7 @@ const monthLabel = value => monthFormat.format(new Date(value + '-01T12:00'))
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' })
 let month = currentMonth()
 let chartEnd = month
-let data = sampleData()
+let data
 let editing = null
 let timer
 
@@ -50,10 +50,11 @@ function save(message) {
 }
 
 try {
-  const stored = localStorage.getItem(storageKey)
-  if (stored) data = JSON.parse(stored)
-  else localStorage.setItem(storageKey, JSON.stringify(data))
+  const saved = JSON.parse(localStorage.getItem(storageKey))
+  data = saved ? extendSampleHistory(saved) : sampleData()
+  if (data !== saved) localStorage.setItem(storageKey, JSON.stringify(data))
 } catch {
+  data ??= sampleData()
   storageWarning()
 }
 
@@ -84,7 +85,7 @@ function setupRange(select, unit, key, initialCount) {
 }
 
 setupRange(months, 'months', 'saku.insightMonths', 6)
-setupRange(years, 'years', 'saku.insightYears', 2)
+setupRange(years, 'years', 'saku.insightYears', 5)
 $('#period-switch').onchange = () => {
   // Keep the chart in place unless the selection moved to a different year.
   if (chartEnd.slice(0, 4) !== month.slice(0, 4)) chartEnd = month

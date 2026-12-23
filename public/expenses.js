@@ -78,9 +78,46 @@ function spendingHistory(expenses, start, count, shift) {
   })
 }
 
+// For each category, list 12 monthly amounts in sen and the percentages to use
+// for the latest months and five older years. This keeps every demo repeatable.
+const sampleYears = 5
+const sampleDay = index => String(25 - 5 * index).padStart(2, '0')
+const history = [
+  ['Monthly groceries', 'Food & drinks',
+    [54000, 48300, 32700, 53800, 47200, 52900, 41700, 42800, 37600, 45300, 49600, 43900],
+    [100, 94, 98, 84, 88, 78]],
+  ['Online shopping', 'Shopping',
+    [39900, 16900, 21300, 49000, 23500, 31200, 15600, 40100, 17200, 20800, 36800, 36400],
+    [100, 128, 88, 115, 76, 90]],
+  ['Petrol', 'Transport',
+    [21000, 18000, 15200, 27100, 17400, 21200, 16900, 21000, 16300, 21700, 17500, 23500],
+    [100, 113, 97, 102, 83, 88]],
+  ['Utilities', 'Bills',
+    [16800, 17200, 16900, 16700, 18200, 17700, 15700, 17200, 14500, 15400, 16700, 16300],
+    [100, 103, 94, 92, 89, 84]],
+  ['Movie tickets', 'Entertainment',
+    [12950, 9200, 5800, 13800, 10300, 8100, 9200, 10500, 4400, 11300, 7800, 12500],
+    [100, 108, 92, 115, 93, 72]]
+]
+
+function sampleHistory(month) {
+  const expenses = []
+  const monthsBack = sampleYears * 12 + Number(month.slice(5)) - 1
+  for (let offset = 1; offset <= monthsBack; offset++) {
+    const period = shiftMonth(month, -offset)
+    if (period < '1900-01') break
+    history.forEach(([name, category, amounts, percentages], index) => {
+      const base = amounts[(offset - 1) % 12]
+      const amount = Math.round(base * percentages[Math.floor(offset / 12)] / 100)
+      const date = period + '-' + sampleDay(index)
+      expenses.push({ name, category, amount, date })
+    })
+  }
+  return expenses
+}
+
 export function sampleData(today = localDate()) {
   const month = today.slice(0, 7)
-  const previous = shiftMonth(month, -1)
   const day = Number(today.slice(-2))
   const purchases = [
     ['Nasi lemak', 'Food & drinks', 1250],
@@ -101,21 +138,33 @@ export function sampleData(today = localDate()) {
     name, category, amount,
     date: month + '-' + String(Math.max(1, day - index)).padStart(2, '0')
   }))
-  // The current month and eleven earlier months make up a full year of examples.
-  const history = [
-    ['Monthly groceries', 'Food & drinks', [54000, 48300, 32700, 53800, 47200, 52900, 41700, 42800, 37600, 45300, 49600]],
-    ['Online shopping', 'Shopping', [39900, 16900, 21300, 49000, 23500, 31200, 15600, 40100, 17200, 20800, 36800]],
-    ['Petrol', 'Transport', [21000, 18000, 15200, 27100, 17400, 21200, 16900, 21000, 16300, 21700, 17500]],
-    ['Utilities', 'Bills', [16800, 17200, 16900, 16700, 18200, 17700, 15700, 17200, 14500, 15400, 16700]],
-    ['Movie tickets', 'Entertainment', [12950, 9200, 5800, 13800, 10300, 8100, 9200, 10500, 4400, 11300, 7800]]
-  ]
-  history.forEach(([name, category, amounts], index) => {
-    amounts.forEach((amount, offset) => {
-      const date = shiftMonth(previous, -offset) + '-' + String(25 - 5 * index).padStart(2, '0')
-      expenses.push({ name, category, amount, date })
-    })
-  })
-  return { expenses, budget: 200000 }
+  return { expenses: expenses.concat(sampleHistory(month)), budget: 200000, sampleYears }
+}
+
+// Older demos had no version marker. Recognise their previous month by at least
+// two distinct sample purchases before adding anything to a saved list.
+export function extendSampleHistory(saved) {
+  if (saved.sampleYears) return saved
+  const matches = new Map()
+  for (const row of saved.expenses) {
+    const matchesSample = history.some(([name, category, amounts], index) =>
+      row.name === name && row.category === category && row.amount === amounts[0] &&
+      row.date.slice(-2) === sampleDay(index))
+    if (!matchesSample) continue
+    const month = row.date.slice(0, 7)
+    if (!matches.has(month)) matches.set(month, new Set())
+    matches.get(month).add(row.name)
+  }
+  const previous = [...matches].find(([, names]) => names.size >= 2)
+  if (!previous) return saved
+
+  // Leave the original 12-month window and any manually populated months intact.
+  const month = shiftMonth(previous[0], 1)
+  const cutoff = shiftMonth(month, -11)
+  const occupied = new Set(saved.expenses.map(row => row.date.slice(0, 7)))
+  const older = sampleHistory(month).filter(row =>
+    row.date < cutoff && !occupied.has(row.date.slice(0, 7)))
+  return { ...saved, expenses: saved.expenses.concat(older), sampleYears }
 }
 
 // Escape quotes, and keep spreadsheet apps from evaluating names as formulas.

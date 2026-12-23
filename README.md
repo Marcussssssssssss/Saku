@@ -6,7 +6,7 @@ Track spending in Malaysian ringgit (RM), set a monthly budget and compare 2 to 
 
 ![Saku dashboard with the Kuala Lumpur skyline, a monthly budget, recent purchases and spending by category](docs/overview.png)
 
-Use sample data only. Expenses are saved in your browser and are lost if you clear site data.
+Use sample data only. The demo includes the current year and five previous years. Expenses are saved in your browser and are lost if you clear site data.
 
 ## Run locally
 

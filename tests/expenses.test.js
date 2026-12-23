@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
+import { extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
 
 test('ringgit and fractional amounts convert to whole sen', () => {
   assert.equal(parseAmount('12'), 1200)
@@ -112,13 +112,72 @@ test('yearly spending groups January through December and compares the prior yea
 })
 
 test('yearly totals match the monthly view and include years with no purchases', () => {
-  const { expenses } = sampleData('2026-12-23')
+  const expenses = sampleData('2026-12-23').expenses.filter(row => row.date.startsWith('2026-'))
   const months = monthlyHistory(expenses, '2026-12', 12)
   const total = months.reduce((sum, entry) => sum + entry.total, 0)
   const years = yearlyHistory(expenses, '2028', 4)
   assert.deepEqual(years.map(entry => entry.total), [0, total, 0, 0])
   assert.deepEqual(years.map(entry => entry.change), [0, 0, -total, 0])
   assert.equal(years[2].categoryChanges.Bills, -years[1].byCategory.Bills)
+})
+
+test('every start month includes five full earlier years and no future purchases', () => {
+  for (let number = 1; number <= 12; number++) {
+    const today = '2026-' + String(number).padStart(2, '0') + '-01'
+    const { expenses } = sampleData(today)
+    const months = new Set(expenses.map(row => row.date.slice(0, 7)))
+    assert.equal(months.size, 60 + number)
+    assert.ok(expenses.every(row => row.date >= '2021-01-01' && row.date <= today))
+    assert.ok(expenses.every(row => Number.isSafeInteger(row.amount) && row.amount > 0))
+    assert.equal(summarize(expenses, today.slice(0, 7)).total, 124850)
+    const years = yearlyHistory(expenses, '2026', 6)
+    assert.equal(new Set(years.map(year => year.total)).size, 6)
+    for (const year of years) {
+      const rows = expenses.filter(row => row.date.startsWith(year.value + '-'))
+      assert.equal(year.total, rows.reduce((sum, row) => sum + row.amount, 0))
+      assert.equal(Object.keys(year.byCategory).length, 5)
+      assert.equal(Object.values(year.categoryChanges).reduce((sum, change) => sum + change, 0), year.change)
+    }
+  }
+})
+
+test('the first visible year compares with the older sample year', () => {
+  const { expenses } = sampleData('2026-12-23')
+  const years = yearlyHistory(expenses, '2026', 5)
+  assert.deepEqual(years.map(year => year.value), ['2022', '2023', '2024', '2025', '2026'])
+  assert.deepEqual(years.map(year => year.total), [1230498, 1420957, 1369280, 1561129, 1442700])
+  assert.deepEqual(years.map(year => year.change), [28616, 190459, -51677, 191849, -118429])
+})
+
+test('adding history to older six and twelve month demos preserves edits and runs once', () => {
+  for (const start of ['2026-07', '2026-01']) {
+    const expenses = sampleData('2026-12-23').expenses.filter(row => row.date >= start)
+    expenses[0].amount = 1790
+    expenses.splice(1, 1)
+    expenses.push({ name: 'Bus', category: 'Transport', date: '2024-04-01', amount: 340 })
+    const saved = { expenses, budget: 312345 }
+    const before = structuredClone(saved)
+    const updated = extendSampleHistory(saved)
+    assert.deepEqual(saved, before)
+    assert.equal(updated.budget, saved.budget)
+    assert.deepEqual(updated.expenses.slice(0, expenses.length), before.expenses)
+    assert.equal(summarize(updated.expenses, '2024-04').total, 340)
+    assert.equal(summarize(updated.expenses, '2026').total, summarize(expenses, '2026').total)
+    assert.ok(yearlyHistory(updated.expenses, '2026', 6).every(year => year.total > 0))
+    updated.expenses.pop()
+    assert.equal(extendSampleHistory(updated), updated)
+  }
+})
+
+test('empty and custom expense lists stay untouched', () => {
+  const empty = { expenses: [], budget: 50000 }
+  const custom = { expenses: [
+    { name: 'Monthly groceries', category: 'Food & drinks', date: '2026-11-25', amount: 54000 },
+    { name: 'Utilities', category: 'Bills', date: '2026-11-12', amount: 16800 },
+    { name: 'Bus', category: 'Transport', date: '2026-11-19', amount: 900 }
+  ], budget: 75000 }
+  assert.equal(extendSampleHistory(empty), empty)
+  assert.equal(extendSampleHistory(custom), custom)
 })
 
 test('all selectable ranges stay within the calendar limits', () => {
