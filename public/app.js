@@ -221,7 +221,10 @@ function drawComparison(history) {
     const th = document.createElement('th')
     th.scope = 'col'
     th.textContent = text
-    if (active) th.className = 'selected'
+    if (active) {
+      th.className = 'selected'
+      th.setAttribute('aria-current', 'true')
+    }
     header.append(th)
   }
   column('Category')
