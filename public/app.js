@@ -213,14 +213,6 @@ function drawBars(history) {
 }
 
 function drawComparison(history) {
-  const selected = history.findIndex(item => item.value === month)
-  const previous = shiftMonth(month, -1)
-  const last = history[selected - 1] ?? summarize(data.expenses, previous)
-  const showChange = month !== '1900-01'
-  $('#change-description').textContent = showChange
-    ? 'Amounts in RM · Change in ' + shortMonth(month) + ' vs ' + shortMonth(previous)
-    : 'Amounts in RM'
-
   const table = $('#comparison-table')
   table.classList.toggle('dense', history.length > 7)
   const header = table.tHead.rows[0]
@@ -237,7 +229,7 @@ function drawComparison(history) {
 
   const body = table.tBodies[0]
   body.replaceChildren()
-  function addRow(name, getAmount) {
+  function addRow(name, getAmount, getChange) {
     const row = body.insertRow()
     const label = document.createElement('th')
     label.scope = 'row'
@@ -249,20 +241,21 @@ function drawComparison(history) {
       const cell = row.insertCell()
       cell.dataset.month = shortMonth(item.value)
       cell.textContent = amountText(value)
-      if (item.value !== month) continue
-      cell.className = 'selected'
-      const change = value - getAmount(last)
-      if (!showChange || !change) continue
+      if (item.value === month) cell.className = 'selected'
+      const change = getChange(item)
       const delta = document.createElement('small')
-      delta.textContent = (change > 0 ? '+' : '−') + amountText(Math.abs(change))
-      delta.className = change > 0 ? 'increase' : 'decrease'
+      const sign = change > 0 ? '+' : change < 0 ? '−' : ''
+      delta.textContent = sign + amountText(Math.abs(change))
+      if (change) delta.className = change > 0 ? 'increase' : 'decrease'
       cell.append(delta)
     }
   }
   for (const name of Object.keys(categories)) {
-    if (history.some(item => item.byCategory[name])) addRow(name, item => item.byCategory[name] || 0)
+    if (history.some(item => item.byCategory[name] || item.categoryChanges[name])) {
+      addRow(name, item => item.byCategory[name] || 0, item => item.categoryChanges[name] || 0)
+    }
   }
-  addRow('Total', item => item.total)
+  addRow('Total', item => item.total, item => item.change)
   fitComparison()
 }
 

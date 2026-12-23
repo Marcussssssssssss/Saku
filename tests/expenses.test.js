@@ -54,9 +54,14 @@ test('the sample year includes the same totals as the six-month view', () => {
   const halfYear = monthlyHistory(expenses, '2026-02', 6)
   assert.deepEqual(halfYear, year.slice(-6))
   assert.deepEqual(halfYear.map(item => item.total), [116600, 160400, 91900, 109600, 144650, 124850])
+  assert.deepEqual(halfYear.map(item => item.change), [-14500, 43800, -68500, 17700, 35050, -19800])
+  assert.equal(halfYear.at(-1).categoryChanges.Bills, 0)
+  assert.equal(halfYear.at(-1).categoryChanges.Transport, 1000)
+  assert.equal(halfYear.at(-1).categoryChanges['Food & drinks'], -11450)
   for (const item of year) {
     assert.ok(item.total > 0)
     assert.equal(Object.values(item.byCategory).reduce((a, b) => a + b, 0), item.total)
+    assert.equal(Object.values(item.categoryChanges).reduce((a, b) => a + b, 0), item.change)
   }
 })
 
@@ -66,15 +71,23 @@ test('history preserves empty months and categories used only at the start of th
     { date: '2026-02-01', category: 'Transport', amount: 100 },
     { date: '2026-02-01', category: 'Transport', amount: 40 }
   ]
-  assert.deepEqual(monthlyHistory(expenses, '2026-02', 3), [
-    { value: '2025-12', byCategory: { Other: 450 }, total: 450 },
-    { value: '2026-01', byCategory: {}, total: 0 },
-    { value: '2026-02', byCategory: { Transport: 140 }, total: 140 }
+  const history = monthlyHistory(expenses, '2026-02', 3)
+  assert.deepEqual(history, [
+    { value: '2025-12', byCategory: { Other: 450 }, total: 450, change: 0, categoryChanges: {} },
+    { value: '2026-01', byCategory: {}, total: 0, change: -450, categoryChanges: { Other: -450 } },
+    { value: '2026-02', byCategory: { Transport: 140 }, total: 140, change: 140, categoryChanges: { Transport: 140 } }
   ])
-  assert.deepEqual(monthlyHistory(expenses, '2026-01', 2), [
-    { value: '2025-12', byCategory: { Other: 450 }, total: 450 },
-    { value: '2026-01', byCategory: {}, total: 0 }
-  ])
+  assert.deepEqual(monthlyHistory(expenses, '2026-02', 2), history.slice(1))
+})
+
+test('no history and equal spending both have zero change', () => {
+  const expenses = [
+    { date: '2026-01-01', category: 'Bills', amount: 3500 },
+    { date: '2026-02-01', category: 'Bills', amount: 3500 }
+  ]
+  const history = monthlyHistory(expenses, '2026-02', 4)
+  assert.deepEqual(history.map(item => item.change), [0, 0, 0, 0])
+  assert.equal(history.at(-1).categoryChanges.Bills, 0)
 })
 
 test('all selectable ranges stay within the calendar limits', () => {

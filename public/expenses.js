@@ -47,10 +47,24 @@ export function summarize(expenses, month) {
 export function monthlyHistory(expenses, end, count) {
   const first = shiftMonth(end, 1 - count)
   const start = first < '1900-01' ? '1900-01' : first
+  // The first visible month may have a comparison just outside the chosen range.
+  let previous = expenses.some(row => row.date < start + '-01')
+    ? summarize(expenses, shiftMonth(start, -1))
+    : null
   return Array.from({ length: count }, (_, i) => {
     const value = shiftMonth(start, i)
     const { byCategory, total } = summarize(expenses, value)
-    return { value, byCategory, total }
+    const change = previous ? total - previous.total : 0
+    const categoryChanges = {}
+    if (previous) {
+      // Include categories that dropped to zero as well as newly used ones.
+      for (const name of Object.keys({ ...previous.byCategory, ...byCategory })) {
+        categoryChanges[name] = (byCategory[name] || 0) - (previous.byCategory[name] || 0)
+      }
+    }
+    // Before the first recorded expense there is no spending history to compare.
+    if (previous || total) previous = { total, byCategory }
+    return { value, byCategory, total, change, categoryChanges }
   })
 }
 
