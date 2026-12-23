@@ -22,12 +22,14 @@
   --gap: 22px;
   --pad: clamp(20px, 2.1vw, 30px);
   scrollbar-gutter: stable;
+  scrollbar-width: none;
 }
 
 /* Keep the page width steady when filtering. Retain the scrollbar in high contrast mode. */
-@media (forced-colors: none) {
-  :root { scrollbar-width: none; }
-  :root::-webkit-scrollbar { display: none; }
+:root::-webkit-scrollbar { display: none; }
+@media (forced-colors: active) {
+  :root { scrollbar-width: auto; }
+  :root::-webkit-scrollbar { display: revert; }
 }
 
 * { box-sizing: border-box; }
@@ -102,7 +104,7 @@ body { padding-left: var(--rail); }
   letter-spacing: -.06em;
 }
 nav { margin-top: 38px; display: grid; gap: 7px; }
-nav a, #settings {
+nav a {
   height: 46px;
   justify-content: flex-start;
   gap: 13px;
@@ -110,23 +112,10 @@ nav a, #settings {
   border-radius: 11px;
   color: #566862;
 }
-nav svg, #settings svg { width: 20px; height: 20px; }
-nav a:hover, #settings:hover { color: var(--primary); background: #f0f8f4; }
+nav svg { width: 20px; height: 20px; }
+nav a:hover { color: var(--primary); background: #f0f8f4; }
 nav a[aria-current] { background: var(--mint); color: #00684e; font-weight: 650; }
 nav a[aria-current] svg { stroke-width: 2; }
-#settings { margin-top: auto; }
-#status {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  margin-top: 13px;
-  padding: 21px 16px 4px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  color: var(--muted);
-}
-#status svg { color: var(--primary); width: 17px; }
-#status.warning { color: var(--danger); }
 main { max-width: 1290px; margin: auto; padding: 30px clamp(24px,3.1vw,48px) 40px; }
 .heading, .list-heading, .dialog-heading, .budget > div { display: flex; align-items: center; justify-content: space-between; }
 .heading { gap: 14px; margin-bottom: 24px; }
@@ -329,10 +318,8 @@ li + li { border-top: 1px solid #ecf0ee; }
 
 /* Insights */
 .insights {
-  --selected-bg: #fff5c4;
-  --selected-text: #42340c;
-  --selected-bar: #ffcf3f;
-  --selected-edge: #896100;
+  --selected-bg: #f4f7f6;
+  --selected-bar: #064738;
 }
 .insight-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .insights p { margin-top: 4px; font-size: 13px; color: var(--muted); }
@@ -366,12 +353,9 @@ li + li { border-top: 1px solid #ecf0ee; }
 #bars:not(.dense) strong::before { content: 'RM '; }
 #bars.dense { gap: 3px; }
 #bars.dense button, #bars.dense strong { font-size: 12px; }
-#bars button:hover { background: #f4f7f6; }
-#bars button[aria-pressed=true], .selected { color: var(--selected-text); background: var(--selected-bg); }
-#bars button[aria-pressed=true] .bar {
-  background: var(--selected-bar);
-  box-shadow: inset 0 0 0 2px var(--selected-edge);
-}
+#bars button[aria-pressed=false]:hover { background: #fafbfb; box-shadow: inset 0 0 0 1px var(--line); }
+#bars button[aria-pressed=true], .selected { color: var(--ink); background: var(--selected-bg); }
+#bars button[aria-pressed=true] .bar { background: var(--selected-bar); }
 #bars button[aria-pressed=true] strong { color: inherit; font-weight: 680; }
 #bars button[aria-pressed=true] span:last-child, thead .selected { font-weight: 700; }
 #bars button[aria-pressed=true] span:last-child::before, thead .selected::before { content: '✓\00a0'; }
@@ -397,7 +381,7 @@ table.dense th, table.dense td { padding-inline: 5px; }
 table.dense th:first-child { padding-left: 0; }
 table.dense thead th { font-size: 12px; }
 .selected { font-weight: 630; }
-thead .selected { border-radius: 10px 10px 0 0; }
+thead .selected { border-radius: 10px 10px 0 0; box-shadow: inset 0 3px 0 var(--selected-bar); }
 tbody tr:last-child .selected { border-radius: 0 0 10px 10px; }
 td small { display: block; font-size: 12px; font-weight: 520; color: #617080; }
 .increase { color: var(--danger); }
@@ -506,9 +490,7 @@ input:focus, select:focus { border-color: var(--primary); outline: 3px solid var
   .sidebar { align-items: center; }
   .brand { padding: 0; font-size: 0; gap: 0; align-self: center; }
   nav { width: 100%; }
-  nav a, #settings { flex-direction: column; height: 62px; padding: 0; justify-content: center; gap: 5px; font-size: 12px; }
-  #settings { width: 100%; }
-  #status { padding: 14px 0 0; font-size: 11px; flex-direction: column; gap: 4px; }
+  nav a { flex-direction: column; height: 62px; padding: 0; justify-content: center; gap: 5px; font-size: 12px; }
   h1 { font-size: 27px; }
   .heading { gap: 10px; }
   .entry { gap: 9px; }
@@ -539,9 +521,6 @@ input:focus, select:focus { border-color: var(--primary); outline: 3px solid var
   }
   .brand { font-size: 23px; gap: 6px; }
   .brand img { width: 33px; height: 33px; }
-  #status { order: 2; flex-direction: row; gap: 5px; margin: 0 8px 0 auto; border: none; padding: 0; font-size: 12px; }
-  #settings { order: 3; width: 38px; height: 38px; margin: 0 -6px 0 0; }
-  #settings span { display: none; }
   nav {
     position: fixed;
     z-index: 1;

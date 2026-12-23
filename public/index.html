@@ -18,8 +18,6 @@
       <a href="#expenses"><svg><use href="./icons.svg#receipt"/></svg>Expenses</a>
       <a href="#insights"><svg><use href="./icons.svg#insights"/></svg>Insights</a>
     </nav>
-    <button id="settings" aria-label="Settings" title="Settings"><svg><use href="./icons.svg#settings"/></svg><span>Settings</span></button>
-    <div id="status" role="status"><svg><use href="./icons.svg#saved"/></svg>Saved locally</div>
   </header>
 
   <main>
@@ -57,7 +55,7 @@
       </div>
       <div class="budget">
         <div>
-          <button id="budget-edit" aria-label="Edit monthly budget" title="Edit monthly budget">
+          <button id="budget-edit" aria-label="Edit monthly budget" title="Edit monthly budget" aria-haspopup="dialog">
             Monthly budget <svg><use href="./icons.svg#edit"/></svg>
           </button>
           <strong id="limit"></strong>
@@ -157,10 +155,10 @@
     </form>
   </dialog>
 
-  <dialog id="preferences" aria-labelledby="preferences-title">
+  <dialog id="budget-dialog" aria-labelledby="budget-title">
     <form id="budget-form">
       <div class="dialog-heading">
-        <h2 id="preferences-title">Settings</h2>
+        <h2 id="budget-title">Edit monthly budget</h2>
         <button class="icon close" type="button" aria-label="Close"><svg><use href="./icons.svg#close"/></svg></button>
       </div>
       <label>Monthly budget (RM)

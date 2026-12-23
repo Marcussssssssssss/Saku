@@ -32,17 +32,14 @@ let data = sampleData()
 let editing = null
 let timer
 
-function showNotice(message) {
+function showNotice(message, duration = 2500) {
   clearTimeout(timer)
   $('#notice').textContent = message
-  timer = setTimeout(() => { $('#notice').textContent = '' }, 2500)
+  timer = setTimeout(() => { $('#notice').textContent = '' }, duration)
 }
 
 function storageWarning() {
-  $('#status').classList.add('warning')
-  $('#status').textContent = 'Session only'
-  $('#status').title = 'Browser storage is unavailable. Changes will be lost on reload.'
-  showNotice($('#status').title)
+  showNotice('Browser storage is unavailable. Changes will be lost on reload.', 6000)
 }
 
 function save(message) {
@@ -349,10 +346,10 @@ $('#remove').onclick = () => {
   })
 }
 
-function openSettings() {
+$('#budget-edit').onclick = () => {
   $('#budget').value = (data.budget / 100).toFixed(2)
   $('#budget').setCustomValidity('')
-  $('#preferences').showModal()
+  $('#budget-dialog').showModal()
 }
 
 $('#budget-form').onsubmit = event => {
@@ -360,7 +357,7 @@ $('#budget-form').onsubmit = event => {
   const budget = readAmount($('#budget'))
   if (!budget) return
   data.budget = budget
-  $('#preferences').close()
+  $('#budget-dialog').close()
   save('Budget updated')
 }
 
@@ -381,7 +378,7 @@ $('#reset').onclick = () => confirmAction('Reset sample data?', 'This replaces a
   month = currentMonth()
   chartEnd = month
   clearFilters()
-  $('#preferences').close()
+  $('#budget-dialog').close()
   save('Sample data restored')
 })
 
@@ -453,8 +450,6 @@ $('#next').onclick = () => selectMonth(shiftMonth(month, 1))
 $('#search').oninput = render
 $('#filter').onchange = render
 $('#add').onclick = () => openExpense()
-$('#settings').onclick = openSettings
-$('#budget-edit').onclick = openSettings
 for (const button of document.querySelectorAll('.close')) {
   button.onclick = () => button.closest('dialog').close()
 }

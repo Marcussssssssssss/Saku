@@ -18,6 +18,9 @@ jobs:
           persist-credentials: false
       - name: Run the expense tests
         run: node --test tests/*.test.js
+      - name: Give styles, scripts and icons a fresh URL for each deployment
+        run: |
+          sed -i -E "s@\./(styles\.css|app\.js|expenses\.js|icons\.svg)@&?v=$GITHUB_SHA@g" public/index.html public/app.js
       - name: Build and start the app
         run: |
           docker build -t saku .
@@ -28,8 +31,10 @@ jobs:
           curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 \
             http://127.0.0.1:3000/ -o "$RUNNER_TEMP/index.html"
           grep -F '<title>Saku' "$RUNNER_TEMP/index.html"
+          grep -Fq "styles.css?v=$GITHUB_SHA" "$RUNNER_TEMP/index.html"
+          grep -Fq "app.js?v=$GITHUB_SHA" "$RUNNER_TEMP/index.html"
           for file in app.js expenses.js styles.css kuala-lumpur.webp inter.woff2 icons.svg logo.svg; do
-            curl -fsS "http://127.0.0.1:3000/$file" -o /dev/null
+            curl -fsS "http://127.0.0.1:3000/$file?v=$GITHUB_SHA" -o /dev/null
           done
       - name: Print server logs and stop the container
         if: always()

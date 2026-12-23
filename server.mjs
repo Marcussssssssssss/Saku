@@ -20,7 +20,7 @@ const server = createServer(async (request, response) => {
   }
   try {
     const content = await readFile(new URL('./public/' + file, import.meta.url))
-    response.writeHead(200, { 'Content-Type': types[file.split('.')[1]] })
+    response.writeHead(200, { 'Content-Type': types[file.split('.')[1]], 'Cache-Control': 'no-cache' })
     response.end(content)
   } catch {
     response.writeHead(404).end('Not found')
