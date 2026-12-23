@@ -71,13 +71,14 @@ test('history preserves empty months and categories used only at the start of th
     { value: '2026-01', byCategory: {}, total: 0 },
     { value: '2026-02', byCategory: { Transport: 140 }, total: 140 }
   ])
-  assert.deepEqual(monthlyHistory(expenses, '2026-01', 1), [
+  assert.deepEqual(monthlyHistory(expenses, '2026-01', 2), [
+    { value: '2025-12', byCategory: { Other: 450 }, total: 450 },
     { value: '2026-01', byCategory: {}, total: 0 }
   ])
 })
 
 test('all selectable ranges stay within the calendar limits', () => {
-  for (let size = 1; size <= 12; size++) {
+  for (let size = 2; size <= 12; size++) {
     const start = monthlyHistory([], '1900-01', size)
     const end = monthlyHistory([], '9999-12', size)
     assert.equal(start.length, size)

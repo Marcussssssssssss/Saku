@@ -4,8 +4,8 @@ const $ = selector => document.querySelector(selector)
 const storageKey = 'saku.v1'
 const rangeKey = 'saku.insightMonths'
 const months = $('#months')
-for (let i = 1; i <= 12; i++) {
-  months.add(new Option(i === 1 ? '1 month' : i + ' months', i))
+for (let i = 2; i <= 12; i++) {
+  months.add(new Option(i + ' months', i))
 }
 months.value = '6'
 const categories = {
@@ -56,11 +56,17 @@ function save(message) {
 }
 
 try {
-  const savedMonths = Number(localStorage.getItem(rangeKey))
-  if (Number.isInteger(savedMonths) && savedMonths >= 1 && savedMonths <= 12) months.value = savedMonths
   const stored = localStorage.getItem(storageKey)
   if (stored) data = JSON.parse(stored)
   else localStorage.setItem(storageKey, JSON.stringify(data))
+
+  const savedMonths = Number(localStorage.getItem(rangeKey))
+  if (savedMonths === 1) {
+    months.value = '2'
+    localStorage.setItem(rangeKey, months.value)
+  } else if (Number.isInteger(savedMonths) && savedMonths >= 2 && savedMonths <= 12) {
+    months.value = savedMonths
+  }
 } catch {
   storageWarning()
 }
@@ -172,7 +178,7 @@ function drawInsights() {
   const history = monthlyHistory(data.expenses, chartEnd, Number(months.value))
   const start = history[0].value
   const end = history.at(-1).value
-  const range = start === end ? monthLabel(end) : shortMonth(start) + ' – ' + shortMonth(end)
+  const range = shortMonth(start) + ' – ' + shortMonth(end)
   $('#range').textContent = range + ' · Amounts in RM'
   drawBars(history)
   drawComparison(history)
