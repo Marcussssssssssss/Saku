@@ -1,10 +1,23 @@
+export function amountError(value, typing = false) {
+  if (!value) return typing ? '' : 'Enter an amount.'
+  if (/[^\d.]/.test(value)) return 'Use only digits and a decimal point, like 12.50.'
+  const [ringgit, sen, extra] = value.split('.')
+  if (extra !== undefined) return 'Use only one decimal point.'
+  if (ringgit.length > 6) return 'Use up to six digits before the decimal point.'
+  if (sen?.length > 2) return 'Use up to two decimal places.'
+  // Don't interrupt someone halfway through typing 12.50 or 0.05.
+  if (typing && (sen?.length ?? 0) < 2) return ''
+  if (sen === '') return 'Add a digit after the decimal point.'
+  if (Number(value) === 0) return 'Enter an amount greater than zero.'
+  return ''
+}
+
 // Amounts are stored and added in whole sen. Only the display uses ringgit.
 export function parseAmount(input) {
   const value = input.trim()
-  if (!/^(?:\d{1,6}(?:\.\d{1,2})?|\.\d{1,2})$/.test(value)) return null
+  if (amountError(value)) return null
   const [ringgit, sen = ''] = value.split('.')
-  const amount = Number(ringgit) * 100 + Number(sen.padEnd(2, '0'))
-  return amount > 0 ? amount : null
+  return Number(ringgit) * 100 + Number(sen.padEnd(2, '0'))
 }
 
 const format = new Intl.NumberFormat('en-MY', {
@@ -24,6 +37,10 @@ export function money(sen) {
 export function localDate(date = new Date()) {
   const pad = number => String(number).padStart(2, '0')
   return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
+}
+
+export function defaultExpenseDate(month, today = localDate()) {
+  return month < today.slice(0, 7) ? month + '-01' : today
 }
 
 export function shiftMonth(month, step) {

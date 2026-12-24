@@ -484,7 +484,11 @@ input, select {
 dialog label { margin-top: 16px; min-width: 0; }
 dialog input, dialog select { margin-top: 6px; }
 input:focus, select:focus { border-color: var(--primary); outline: 3px solid var(--mint); outline-offset: 0; }
+input[aria-invalid="true"] { border-color: var(--danger); outline-color: #fbe2e3; }
+.field-error { margin: 0; color: var(--danger); font-size: 13px; font-weight: 500; }
+.field-error:not(:empty) { margin-top: 5px; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fields > div { min-width: 0; }
 .dialog-buttons { display: flex; justify-content: end; gap: 12px; margin-top: 28px; }
 .restore { font-size: 13px; color: var(--danger); margin-right: auto; }
 .restore:hover { text-decoration: underline; }

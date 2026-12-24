@@ -1,4 +1,4 @@
-import { amountText, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
+import { amountError, amountText, defaultExpenseDate, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
 
 const $ = selector => document.querySelector(selector)
 const storageKey = 'saku.v1'
@@ -334,16 +334,41 @@ function clearFilters() {
   $('#search').value = ''
 }
 
+const amountInput = $('#amount')
+const dateInput = $('#date')
+
+function showError(input, message) {
+  const error = $('#' + input.id + '-error')
+  if (error.textContent !== message) error.textContent = message
+  input.setCustomValidity(message)
+  if (message) input.setAttribute('aria-invalid', 'true')
+  else input.removeAttribute('aria-invalid')
+}
+
+function checkDate() {
+  dateInput.max = localDate()
+  let message = ''
+  if (dateInput.validity.rangeOverflow) message = 'Choose today or an earlier date.'
+  else if (dateInput.validity.rangeUnderflow) message = 'Choose 1 Jan 1900 or later.'
+  else if (!dateInput.value) message = 'Enter a valid date.'
+  showError(dateInput, message)
+}
+
+amountInput.oninput = () => showError(amountInput, amountError(amountInput.value, true))
+dateInput.oninput = checkDate
+dateInput.onfocus = checkDate
+
 function openExpense(item = null) {
   editing = item
   $('#remove').hidden = !editing
   $('#form-title').textContent = item ? 'Edit expense' : 'Add expense'
   $('#save').textContent = item ? 'Save changes' : 'Add expense'
   $('#name').value = item?.name ?? ''
-  $('#amount').value = item ? (item.amount / 100).toFixed(2) : ''
-  $('#amount').setCustomValidity('')
+  amountInput.value = item ? (item.amount / 100).toFixed(2) : ''
+  showError(amountInput, '')
   $('#category').value = item?.category ?? 'Food & drinks'
-  $('#date').value = item?.date ?? (month === currentMonth() ? localDate() : month + '-01')
+  dateInput.value = item?.date ?? defaultExpenseDate(month)
+  checkDate()
   $('#expense-dialog').showModal()
 }
 
@@ -358,9 +383,14 @@ function readAmount(input) {
 
 $('#expense-form').onsubmit = event => {
   event.preventDefault()
-  const amount = readAmount($('#amount'))
-  if (!amount) return
-  const expense = { name: $('#name').value.trim(), category: $('#category').value, date: $('#date').value, amount }
+  // Check again before changing a record, even if the dialog stayed open overnight.
+  showError(amountInput, amountError(amountInput.value))
+  checkDate()
+  if (!$('#name').reportValidity()) return
+  if (!amountInput.validity.valid) return amountInput.focus()
+  if (!dateInput.validity.valid) return dateInput.focus()
+  const amount = parseAmount(amountInput.value)
+  const expense = { name: $('#name').value.trim(), category: $('#category').value, date: dateInput.value, amount }
   if (editing) Object.assign(editing, expense)
   else data.expenses.unshift(expense)
   month = expense.date.slice(0, 7)
@@ -493,9 +523,7 @@ $('#add').onclick = () => openExpense()
 for (const button of document.querySelectorAll('.close')) {
   button.onclick = () => button.closest('dialog').close()
 }
-for (const input of [$('#amount'), $('#budget')]) {
-  input.oninput = () => input.setCustomValidity('')
-}
+$('#budget').oninput = () => $('#budget').setCustomValidity('')
 window.onhashchange = () => {
   if (location.hash !== '#expenses') clearFilters()
   render()

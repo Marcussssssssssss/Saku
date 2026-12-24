@@ -140,7 +140,7 @@
   </template>
 
   <dialog id="expense-dialog" aria-labelledby="form-title">
-    <form id="expense-form">
+    <form id="expense-form" novalidate>
       <div class="dialog-heading">
         <h2 id="form-title">Add expense</h2>
         <button class="icon close" type="button" aria-label="Close"><svg><use href="./icons.svg#close"/></svg></button>
@@ -148,12 +148,16 @@
       <label>Expense name
         <input id="name" required maxlength="60" autofocus autocomplete="off" pattern=".*\S.*" title="Enter an expense name">
       </label>
-      <label>Amount (RM)
-        <input id="amount" inputmode="decimal" required autocomplete="off">
-      </label>
+      <label for="amount">Amount (RM)</label>
+      <input id="amount" inputmode="decimal" required autocomplete="off" aria-describedby="amount-error">
+      <p id="amount-error" class="field-error" aria-live="polite"></p>
       <div class="fields">
         <label>Category <select id="category"></select></label>
-        <label>Date <input type="date" id="date" min="1900-01-01" max="9999-12-31" required></label>
+        <div>
+          <label for="date">Date</label>
+          <input type="date" id="date" min="1900-01-01" required aria-describedby="date-error">
+          <p id="date-error" class="field-error" aria-live="polite"></p>
+        </div>
       </div>
       <div class="dialog-buttons">
         <button type="button" id="remove" class="restore"><svg><use href="./icons.svg#delete"/></svg>Delete</button>

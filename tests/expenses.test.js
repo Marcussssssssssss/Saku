@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
+import { amountError, defaultExpenseDate, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
 
 test('ringgit and fractional amounts convert to whole sen', () => {
   assert.equal(parseAmount('12'), 1200)
@@ -14,6 +14,32 @@ test('invalid amounts cannot become expenses', () => {
   for (const value of ['', '0', '0.00', '-1', '3.999', '2e5', '1,2', '1000000', 'abc']) {
     assert.equal(parseAmount(value), null, value)
   }
+})
+
+test('invalid characters and excess decimals show an error while typing', () => {
+  for (const value of ['a', 'ads', '12x', '1,000', '1 2', '2e3', '-2', '1..', '1.234', '1000000', '0.00']) {
+    assert.ok(amountError(value, true), value)
+    assert.equal(parseAmount(value), null)
+  }
+  for (const value of ['12', '12.5', '12.50', '.09', '0.01', '999999.99']) {
+    assert.equal(amountError(value, true), '')
+    assert.ok(parseAmount(value) > 0)
+  }
+})
+
+test('unfinished amounts can be typed but cannot be saved', () => {
+  for (const value of ['', '0', '.', '0.', '0.0', '.0', '12.']) {
+    assert.equal(amountError(value, true), '')
+    assert.ok(amountError(value))
+    assert.equal(parseAmount(value), null)
+  }
+})
+
+test('a new expense defaults to today even when viewing a future month', () => {
+  const today = '2026-12-24'
+  assert.equal(defaultExpenseDate('2026-11', today), '2026-11-01')
+  assert.equal(defaultExpenseDate('2026-12', today), today)
+  assert.equal(defaultExpenseDate('2027-01', today), today)
 })
 
 test('month navigation crosses year boundaries', () => {
