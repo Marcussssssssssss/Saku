@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amountError, defaultExpenseDate, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
+import { amountError, amountText, defaultExpenseDate, expenseImpact, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
 
 test('ringgit and fractional amounts convert to whole sen', () => {
   assert.equal(parseAmount('12'), 1200)
@@ -11,20 +11,62 @@ test('ringgit and fractional amounts convert to whole sen', () => {
 })
 
 test('invalid amounts cannot become expenses', () => {
-  for (const value of ['', '0', '0.00', '-1', '3.999', '2e5', '1,2', '1000000', 'abc']) {
+  for (const value of ['', '0', '0.00', '-1', '3.999', '2e5', '1,2', '1,00,000', '1,000.0,', 'abc']) {
     assert.equal(parseAmount(value), null, value)
   }
 })
 
 test('invalid characters and excess decimals show an error while typing', () => {
-  for (const value of ['a', 'ads', '12x', '1,000', '1 2', '2e3', '-2', '1..', '1.234', '1000000', '0.00']) {
+  for (const value of ['a', 'ads', '12x', '12,50', '1 2', '2e3', '-2', '1..', '1.234', '0.00']) {
     assert.ok(amountError(value, true), value)
     assert.equal(parseAmount(value), null)
   }
-  for (const value of ['12', '12.5', '12.50', '.09', '0.01', '999999.99']) {
+  for (const value of ['12', '12.5', '12.50', '.09', '0.01', '999999.99', '1000000', '70,000,000.50']) {
     assert.equal(amountError(value, true), '')
     assert.ok(parseAmount(value) > 0)
   }
+})
+
+test('plain and grouped amounts give the same exact total and CSV above six digits', () => {
+  const amount = parseAmount('70000000.07')
+  assert.equal(amount, 7000000007)
+  assert.equal(parseAmount('70,000,000.07'), amount)
+  assert.equal(money(amount), 'RM 70,000,000.07')
+  const item = { date: '2026-12-24', name: 'Property', category: 'Other', amount }
+  assert.equal(summarize([item, { ...item, amount: 2 }], '2026').total, 7000000009)
+  assert.ok(toCSV([item]).endsWith(',Other,70000000.07'))
+})
+
+test('amounts remain exact to the last sen the browser can store safely', () => {
+  const max = Number.MAX_SAFE_INTEGER
+  assert.equal(parseAmount('90,071,992,547,409.91'), max)
+  assert.equal(money(max), 'RM 90,071,992,547,409.91')
+  for (let amount = max; amount > max - 100; amount--) {
+    assert.equal(parseAmount(amountText(amount, false)), amount)
+    assert.equal(parseAmount(amountText(amount)), amount)
+  }
+  for (const value of ['90071992547409.92', '90,071,992,547,410', '9'.repeat(400)]) {
+    assert.ok(amountError(value, true))
+    assert.equal(parseAmount(value), null)
+  }
+})
+
+test('budget preview uses the purchase month and replaces the edited amount', () => {
+  const entry = { date: '2026-12-24', amount: 2500 }
+  const data = { budget: 10000, expenses: [entry, { date: '2026-11-30', amount: 1000 }] }
+  assert.equal(expenseImpact(data, entry.date, 2500).remaining, 5000)
+  assert.equal(expenseImpact(data, entry.date, 2500, entry).remaining, 7500)
+  assert.equal(expenseImpact(data, '2026-11-30', 9000, entry).remaining, 0)
+  assert.equal(expenseImpact(data, entry.date, 7000000000).remaining, -6999992500)
+})
+
+test('only the target year limits an expense, and editing never counts it twice', () => {
+  const entry = { date: '2025-01-01', amount: Number.MAX_SAFE_INTEGER - 1 }
+  const data = { budget: 100, expenses: [entry] }
+  assert.ok(expenseImpact(data, '2025-12-31', 2).error)
+  assert.equal(expenseImpact(data, '2025-12-31', 1).remaining, 99)
+  assert.equal(expenseImpact(data, '2026-01-01', 2).remaining, 98)
+  assert.equal(expenseImpact(data, entry.date, 2, entry).remaining, 98)
 })
 
 test('unfinished amounts can be typed but cannot be saved', () => {

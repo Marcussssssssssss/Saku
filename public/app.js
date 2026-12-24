@@ -1,4 +1,4 @@
-import { amountError, amountText, defaultExpenseDate, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
+import { amountError, amountText, defaultExpenseDate, expenseImpact, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
 
 const $ = selector => document.querySelector(selector)
 const storageKey = 'saku.v1'
@@ -92,15 +92,24 @@ $('#period-switch').onchange = () => {
   render()
 }
 
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 4 })
+
+// Large multiples are easier to read than a seven-digit percentage.
+function multiple(ratio) {
+  return (ratio >= 1000000 ? compact.format(ratio) : Math.round(ratio).toLocaleString('en-MY')) + '×'
+}
+
 function drawSummary(total) {
   $('#spent').textContent = money(total)
   $('#spent').classList.toggle('compact', total >= 1000000)
   const last = summarize(data.expenses, shiftMonth(month, -1)).total
   $('#comparison').hidden = last === 0 || last === total
   if (last && last !== total) {
-    $('#comparison b').textContent = (Math.abs(total - last) / last * 100).toFixed(1) + '%'
+    const ratio = total / last
+    const change = ratio >= 100 ? multiple(ratio) : (Math.abs(total - last) / last * 100).toFixed(1) + '%'
+    $('#comparison b').textContent = change
     $('#comparison').classList.toggle('higher', total > last)
-    $('#comparison span').setAttribute('aria-label', $('#comparison b').textContent + (total > last ? ' higher' : ' lower'))
+    $('#comparison span').setAttribute('aria-label', ratio >= 100 ? change : change + (total > last ? ' higher' : ' lower'))
   }
   const left = data.budget - total
   $('#limit').textContent = money(data.budget)
@@ -108,7 +117,8 @@ function drawSummary(total) {
   $('#meter').value = Math.min(data.budget, total)
   $('.budget').classList.toggle('over', left < 0)
   $('#remaining').textContent = money(Math.abs(left)) + (left < 0 ? ' over budget' : ' left')
-  $('#used').textContent = Math.round(total / data.budget * 100) + '% used'
+  const used = total / data.budget
+  $('#used').textContent = used >= 100 ? multiple(used) + ' budget' : Math.round(used * 100) + '% used'
 }
 
 function drawCategories({ rows, byCategory, total }) {
@@ -128,12 +138,13 @@ function drawCategories({ rows, byCategory, total }) {
     start = end
     const link = document.createElement('a')
     link.href = '#expenses'
+    link.classList.toggle('large', amount >= 100000000)
     link.style.setProperty('--dot', color)
     link.textContent = name
     const sum = document.createElement('strong')
     sum.textContent = money(amount)
     const percent = document.createElement('span')
-    percent.textContent = share < 0.005 ? '<1%' : Math.round(share * 100) + '%'
+    percent.textContent = share < 0.005 ? '<1%' : share >= 0.995 && amount < total ? '>99%' : Math.round(share * 100) + '%'
     link.append(sum, percent)
     link.onclick = () => { $('#filter').value = name }
     $('#legend').append(link)
@@ -152,7 +163,9 @@ function expenseRow(item) {
   row.querySelector('time').dateTime = item.date
   row.querySelector('time').textContent = dateFormat.format(new Date(item.date + 'T12:00'))
   row.querySelector('.amount').textContent = money(item.amount)
-  row.querySelector('button').onclick = () => openExpense(item)
+  const button = row.querySelector('button')
+  button.classList.toggle('large', item.amount >= 100000000)
+  button.onclick = () => openExpense(item)
   return row
 }
 
@@ -217,9 +230,10 @@ function drawBars(history, yearly) {
     button.setAttribute('aria-label', fullLabel + ', ' + money(total))
     button.title = fullLabel + ' · ' + money(total)
     const amount = document.createElement('strong')
-    amount.textContent = amountText(total)
+    // Full precision stays in the button label, tooltip and comparison table.
+    amount.textContent = total >= 10000000 ? compact.format(total / 100) : amountText(total)
     const bar = document.createElement('span')
-    bar.className = 'bar'
+    bar.className = total ? 'bar' : 'bar empty'
     bar.style.setProperty('--share', total / max)
     const caption = document.createElement('span')
     caption.textContent = label
@@ -291,8 +305,10 @@ function fitComparison() {
   if (!width) return
   table.classList.remove('stacked')
   if (table.scrollWidth <= width) return
-  const count = table.tHead.rows[0].cells.length - 1
-  const rows = Math.ceil(count / Math.max(1, Math.floor(width / 86)))
+  const columns = Array.from(table.tHead.rows[0].cells).slice(1)
+  const count = columns.length
+  const cellWidth = Math.max(86, ...columns.map(cell => cell.offsetWidth))
+  const rows = Math.ceil(count / Math.max(1, Math.floor(width / cellWidth)))
   table.style.setProperty('--columns', Math.ceil(count / rows))
   table.classList.add('stacked')
 }
@@ -335,6 +351,7 @@ function clearFilters() {
 }
 
 const amountInput = $('#amount')
+const budgetInput = $('#budget')
 const dateInput = $('#date')
 
 function showError(input, message) {
@@ -354,9 +371,40 @@ function checkDate() {
   showError(dateInput, message)
 }
 
-amountInput.oninput = () => showError(amountInput, amountError(amountInput.value, true))
-dateInput.oninput = checkDate
+// Keep the caret where the user put it. Format a separate preview as they type.
+function checkMoney(input, typing) {
+  const error = amountError(input.value, typing)
+  const value = typing ? input.value.replace(/\.$/, '') : input.value
+  const amount = error ? null : parseAmount(value)
+  showError(input, error)
+  $('#' + input.id + '-preview').textContent = amount >= 100000 ? money(amount) : ''
+  return amount
+}
+
+function checkExpense(typing = false) {
+  checkDate()
+  const amount = checkMoney(amountInput, typing)
+  const impact = $('#impact')
+  impact.hidden = !dateInput.validity.valid
+  if (impact.hidden) return null
+
+  const date = dateInput.value
+  const { remaining, error } = expenseImpact(data, date, amount ?? 0, amount ? editing : null)
+  if (error) {
+    showError(amountInput, error)
+    impact.hidden = true
+    return null
+  }
+  impact.classList.toggle('over', remaining < 0)
+  const period = shortMonth(date.slice(0, 7))
+  $('#impact span').textContent = amount ? 'After saving · ' + period : period + ' budget'
+  $('#impact strong').textContent = money(Math.abs(remaining)) + (remaining < 0 ? ' over budget' : ' left')
+  return amount
+}
+
+amountInput.oninput = dateInput.oninput = () => checkExpense(true)
 dateInput.onfocus = checkDate
+budgetInput.oninput = () => checkMoney(budgetInput, true)
 
 function openExpense(item = null) {
   editing = item
@@ -364,32 +412,20 @@ function openExpense(item = null) {
   $('#form-title').textContent = item ? 'Edit expense' : 'Add expense'
   $('#save').textContent = item ? 'Save changes' : 'Add expense'
   $('#name').value = item?.name ?? ''
-  amountInput.value = item ? (item.amount / 100).toFixed(2) : ''
-  showError(amountInput, '')
+  amountInput.value = item ? amountText(item.amount, false) : ''
   $('#category').value = item?.category ?? 'Food & drinks'
   dateInput.value = item?.date ?? defaultExpenseDate(month)
-  checkDate()
+  checkExpense(true)
   $('#expense-dialog').showModal()
-}
-
-function readAmount(input) {
-  const amount = parseAmount(input.value)
-  if (amount === null) {
-    input.setCustomValidity('Enter RM 0.01 to RM 999,999.99 with up to two decimal places and no commas.')
-    input.reportValidity()
-  }
-  return amount
 }
 
 $('#expense-form').onsubmit = event => {
   event.preventDefault()
   // Check again before changing a record, even if the dialog stayed open overnight.
-  showError(amountInput, amountError(amountInput.value))
-  checkDate()
+  const amount = checkExpense()
   if (!$('#name').reportValidity()) return
   if (!amountInput.validity.valid) return amountInput.focus()
   if (!dateInput.validity.valid) return dateInput.focus()
-  const amount = parseAmount(amountInput.value)
   const expense = { name: $('#name').value.trim(), category: $('#category').value, date: dateInput.value, amount }
   if (editing) Object.assign(editing, expense)
   else data.expenses.unshift(expense)
@@ -409,15 +445,15 @@ $('#remove').onclick = () => {
 }
 
 $('#budget-edit').onclick = () => {
-  $('#budget').value = (data.budget / 100).toFixed(2)
-  $('#budget').setCustomValidity('')
+  budgetInput.value = amountText(data.budget, false)
+  checkMoney(budgetInput, true)
   $('#budget-dialog').showModal()
 }
 
 $('#budget-form').onsubmit = event => {
   event.preventDefault()
-  const budget = readAmount($('#budget'))
-  if (!budget) return
+  const budget = checkMoney(budgetInput, false)
+  if (!budget) return budgetInput.focus()
   data.budget = budget
   $('#budget-dialog').close()
   save('Budget updated')
@@ -523,7 +559,6 @@ $('#add').onclick = () => openExpense()
 for (const button of document.querySelectorAll('.close')) {
   button.onclick = () => button.closest('dialog').close()
 }
-$('#budget').oninput = () => $('#budget').setCustomValidity('')
 window.onhashchange = () => {
   if (location.hash !== '#expenses') clearFilters()
   render()

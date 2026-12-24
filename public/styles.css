@@ -191,7 +191,7 @@ main { max-width: 1290px; margin: auto; padding: 30px clamp(24px,3.1vw,48px) 40p
 .totals h2 { color: #d3ece3; font-weight: 520; font-size: 15px; letter-spacing: -.012em; }
 #spent { display: block; line-height: 1.18; font-weight: 690; font-size: clamp(40px,3.55vw,54px); letter-spacing: -.056em; margin: 4px 0 9px; }
 #spent.compact { font-size: clamp(26px,2.65vw,37px); }
-#comparison { display: flex; align-items: center; gap: 9px; color: #d0e6df; font-size: 13px; }
+#comparison { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; color: #d0e6df; font-size: 13px; }
 #comparison span {
   display: inline-flex;
   gap: 5px;
@@ -206,6 +206,8 @@ main { max-width: 1290px; margin: auto; padding: 30px clamp(24px,3.1vw,48px) 40p
 #comparison.higher span { color: #ffceaa; }
 #comparison.higher svg { transform: scaleY(-1); }
 .budget { margin-top: 25px; width: max(36%,296px); }
+.budget > div { flex-wrap: wrap; gap: 3px 8px; }
+#limit, #budget-edit, #used { white-space: nowrap; }
 #budget-edit { font-weight: 550; }
 #budget-edit svg { width: 15px; height: 15px; color: #bcded0; }
 #budget-edit:hover, #budget-edit:hover svg { color: #ffda88; }
@@ -316,6 +318,23 @@ li + li { border-top: 1px solid #ecf0ee; }
 #legend span { width: 38px; text-align: right; color: var(--muted); font-size: 13px; }
 #legend a:hover, #legend a:hover strong { color: var(--primary); }
 
+/* Give long amounts their own line on narrow cards. */
+#entries, #legend { container-type: inline-size; }
+@container (max-width: 390px) {
+  .entry.large {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    row-gap: 3px;
+  }
+  .entry.large .tile { grid-row: 1 / 3; }
+  .entry.large .edit-icon { grid-area: 1 / 3 / 3 / 4; }
+  .entry.large .amount { grid-column: 2; }
+}
+@container (max-width: 315px) {
+  #legend a.large { display: grid; grid-template-columns: 10px 1fr auto; row-gap: 2px; }
+  #legend a.large strong { grid-area: 2 / 2 / 3 / 4; margin: 0; }
+}
+
 /* Insights */
 .insights {
   --selected-bg: #f4f7f6;
@@ -379,6 +398,7 @@ li + li { border-top: 1px solid #ecf0ee; }
 }
 #bars button:focus-visible, .history-controls select:focus-visible { outline-color: var(--ink); outline-offset: -2px; }
 #bars .bar { width: min(50%,68px); height: calc(74% * var(--share)); border-radius: 8px 8px 0 0; background: #339880; }
+#bars .bar:not(.empty) { min-width: 2px; min-height: 2px; }
 #bars strong { color: var(--ink); font-size: 13px; }
 @container (min-width: 601px) {
   #bars:not(.dense) strong::before { content: 'RM '; }
@@ -483,6 +503,27 @@ input, select {
 }
 dialog label { margin-top: 16px; min-width: 0; }
 dialog input, dialog select { margin-top: 6px; }
+.money-heading, #impact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.money-heading label { margin: 0; }
+.money-preview, #impact { font-size: 13px; font-variant-numeric: tabular-nums; }
+.money-preview { color: var(--primary); font-weight: 620; }
+#impact {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f0f8f4;
+  color: #435e55;
+}
+#impact strong { color: #00664e; }
+#impact.over { background: #fff5e9; color: #775436; }
+#impact.over strong { color: #89400c; }
+#impact:not([hidden]) + .dialog-buttons { margin-top: 20px; }
 input:focus, select:focus { border-color: var(--primary); outline: 3px solid var(--mint); outline-offset: 0; }
 input[aria-invalid="true"] { border-color: var(--danger); outline-color: #fbe2e3; }
 .field-error { margin: 0; color: var(--danger); font-size: 13px; font-weight: 500; }
@@ -598,6 +639,7 @@ input[aria-invalid="true"] { border-color: var(--danger); outline-color: #fbe2e3
                 linear-gradient(90deg, #034637 30%, #034637cf 52%, transparent 69%);
   }
   .skyline { height: 164px; width: 100%; object-position: 64% 10%; }
+  .summary:has(#spent.compact) .skyline { opacity: .45; }
   .totals h2 { font-size: 14px; }
   #spent { margin-block: 4px 7px; font-size: clamp(27px, 7.9vw, 36px); }
   #spent.compact { font-size: clamp(19px, 5.3vw, 28px); }

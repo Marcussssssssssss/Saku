@@ -1,36 +1,62 @@
+// Build the integer from the digits so that no fraction of a ringgit gets rounded.
+function toSen(value) {
+  const [ringgit, sen = ''] = value.split('.')
+  return Number(ringgit.replaceAll(',', '') + sen.padEnd(2, '0'))
+}
+
 export function amountError(value, typing = false) {
   if (!value) return typing ? '' : 'Enter an amount.'
-  if (/[^\d.]/.test(value)) return 'Use only digits and a decimal point, like 12.50.'
+  if (/[^\d.,]/.test(value)) return 'Use digits for the amount, like 12.50 or 1,200.50.'
   const [ringgit, sen, extra] = value.split('.')
   if (extra !== undefined) return 'Use only one decimal point.'
-  if (ringgit.length > 6) return 'Use up to six digits before the decimal point.'
+  if (sen?.includes(',') || (ringgit.includes(',') && !/^\d{1,3}(,\d{3})+$/.test(ringgit))) {
+    return 'Group thousands like 1,000 and use a dot for sen.'
+  }
   if (sen?.length > 2) return 'Use up to two decimal places.'
+  const amount = toSen(value)
+  if (!Number.isSafeInteger(amount)) return 'Enter ' + money(Number.MAX_SAFE_INTEGER) + ' or less to keep every sen exact.'
   // Don't interrupt someone halfway through typing 12.50 or 0.05.
   if (typing && (sen?.length ?? 0) < 2) return ''
   if (sen === '') return 'Add a digit after the decimal point.'
-  if (Number(value) === 0) return 'Enter an amount greater than zero.'
+  if (amount === 0) return 'Enter an amount greater than zero.'
   return ''
 }
 
-// Amounts are stored and added in whole sen. Only the display uses ringgit.
 export function parseAmount(input) {
   const value = input.trim()
-  if (amountError(value)) return null
-  const [ringgit, sen = ''] = value.split('.')
-  return Number(ringgit) * 100 + Number(sen.padEnd(2, '0'))
+  return amountError(value) ? null : toSen(value)
 }
 
-const format = new Intl.NumberFormat('en-MY', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-})
+const format = new Intl.NumberFormat('en-MY')
 
-export function amountText(sen) {
-  return format.format(sen / 100)
+export function amountText(sen, grouped = true) {
+  const digits = String(Math.abs(sen)).padStart(3, '0')
+  const whole = digits.slice(0, -2)
+  return (sen < 0 ? '-' : '') + (grouped ? format.format(whole) : whole) + '.' + digits.slice(-2)
 }
 
 export function money(sen) {
   return 'RM ' + amountText(sen)
+}
+
+// Yearly Insights adds every expense in a calendar year. Check that sum before
+// saving, excluding the record being replaced when editing an expense.
+export function expenseImpact({ expenses, budget }, date, amount, editing = null) {
+  const year = date.slice(0, 4)
+  const month = date.slice(0, 7)
+  let yearTotal = 0
+  let monthTotal = 0
+  for (const row of expenses) {
+    if (row === editing || !row.date.startsWith(year)) continue
+    yearTotal += row.amount
+    if (row.date.startsWith(month)) monthTotal += row.amount
+  }
+  const max = Number.MAX_SAFE_INTEGER - yearTotal
+  if (amount > max) {
+    return { error: max ? 'For ' + year + ', enter ' + money(max) + ' or less to keep the total exact.'
+      : 'The ' + year + ' total has reached the largest amount Saku can store exactly.' }
+  }
+  return { remaining: budget - monthTotal - amount }
 }
 
 // Keep calendar dates in local time, including around midnight.
@@ -189,7 +215,7 @@ export function toCSV(rows) {
   const lines = ['Date,Expense,Category,Amount (RM)']
   for (const { date, name, category, amount } of rows) {
     const safeName = /^[=+@\-]/.test(name.trimStart()) ? "'" + name : name
-    lines.push([date, '"' + safeName.replaceAll('"', '""') + '"', category, (amount / 100).toFixed(2)].join(','))
+    lines.push([date, '"' + safeName.replaceAll('"', '""') + '"', category, amountText(amount, false)].join(','))
   }
   return lines.join('\r\n')
 }
