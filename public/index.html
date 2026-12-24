@@ -145,9 +145,9 @@
         <h2 id="form-title">Add expense</h2>
         <button class="icon close" type="button" aria-label="Close"><svg><use href="./icons.svg#close"/></svg></button>
       </div>
-      <label>Expense name
-        <input id="name" required maxlength="60" autofocus autocomplete="off" pattern=".*\S.*" title="Enter an expense name">
-      </label>
+      <label for="name">Expense name</label>
+      <input id="name" required maxlength="60" autofocus autocomplete="off" aria-describedby="name-error">
+      <p id="name-error" class="field-error" aria-live="polite"></p>
       <label for="amount">Amount (RM)</label>
       <input id="amount" inputmode="decimal" required autocomplete="off" aria-describedby="amount-error">
       <p id="amount-error" class="field-error" aria-live="polite"></p>

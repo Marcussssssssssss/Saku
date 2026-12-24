@@ -25,6 +25,17 @@ test('typing inserts thousands separators and preserves the exact decimal text',
   }
 })
 
+test('completed amounts use two decimal places without changing the stored sen', () => {
+  for (const [input, expected] of [
+    ['70', '70.00'], ['1000', '1,000.00'], ['1,000', '1,000.00'],
+    ['1000.5', '1,000.50'], ['.5', '0.50'], ['70,000,000.07', '70,000,000.07']
+  ]) {
+    const amount = parseAmount(input)
+    assert.equal(amountText(amount), expected)
+    assert.equal(parseAmount(expected), amount)
+  }
+})
+
 test('regrouping mid-edit keeps the caret next to the same digits', () => {
   assert.deepEqual(groupAmountInput('1,2345.60', 5), { value: '12,345.60', caret: 5 })
   assert.deepEqual(groupAmountInput('1234,567.89', 4), { value: '1,234,567.89', caret: 5 })

@@ -350,6 +350,7 @@ function clearFilters() {
   $('#search').value = ''
 }
 
+const nameInput = $('#name')
 const amountInput = $('#amount')
 const budgetInput = $('#budget')
 const dateInput = $('#date')
@@ -360,6 +361,10 @@ function showError(input, message) {
   input.setCustomValidity(message)
   if (message) input.setAttribute('aria-invalid', 'true')
   else input.removeAttribute('aria-invalid')
+}
+
+function checkName() {
+  showError(nameInput, nameInput.value.trim() ? '' : 'Enter an expense name.')
 }
 
 function checkDate() {
@@ -397,14 +402,17 @@ function setupMoneyField(input, validate) {
       }
     }
     retainedCommas = 0
-    validate()
+    validate(true)
   }
+  input.onblur = () => validate(false)
 }
 
 function checkMoney(input, typing) {
   const error = amountError(input.value, typing)
   const value = typing ? input.value.replace(/\.$/, '') : input.value
   const amount = error ? null : parseAmount(value)
+  // Only complete the decimal places once editing ends or the form is submitted.
+  if (!typing && amount !== null) input.value = amountText(amount)
   showError(input, error)
   return amount
 }
@@ -430,9 +438,14 @@ function checkExpense(typing = false) {
   return amount
 }
 
-setupMoneyField(amountInput, () => checkExpense(true))
-setupMoneyField(budgetInput, () => checkMoney(budgetInput, true))
-dateInput.oninput = () => checkExpense(true)
+nameInput.onblur = nameInput.oninput = checkName
+setupMoneyField(amountInput, checkExpense)
+setupMoneyField(budgetInput, typing => checkMoney(budgetInput, typing))
+dateInput.oninput = () => {
+  // Changing the date must not clear an amount error or flag a field still untouched.
+  const untouched = !amountInput.value && !amountInput.validity.customError
+  checkExpense(untouched)
+}
 dateInput.onfocus = checkDate
 
 function openExpense(item = null) {
@@ -440,7 +453,8 @@ function openExpense(item = null) {
   $('#remove').hidden = !editing
   $('#form-title').textContent = item ? 'Edit expense' : 'Add expense'
   $('#save').textContent = item ? 'Save changes' : 'Add expense'
-  $('#name').value = item?.name ?? ''
+  nameInput.value = item?.name ?? ''
+  showError(nameInput, '')
   amountInput.value = item ? amountText(item.amount) : ''
   $('#category').value = item?.category ?? 'Food & drinks'
   dateInput.value = item?.date ?? defaultExpenseDate(month)
@@ -451,11 +465,12 @@ function openExpense(item = null) {
 $('#expense-form').onsubmit = event => {
   event.preventDefault()
   // Check again before changing a record, even if the dialog stayed open overnight.
+  checkName()
   const amount = checkExpense()
-  if (!$('#name').reportValidity()) return
+  if (!nameInput.validity.valid) return nameInput.focus()
   if (!amountInput.validity.valid) return amountInput.focus()
   if (!dateInput.validity.valid) return dateInput.focus()
-  const expense = { name: $('#name').value.trim(), category: $('#category').value, date: dateInput.value, amount }
+  const expense = { name: nameInput.value.trim(), category: $('#category').value, date: dateInput.value, amount }
   if (editing) Object.assign(editing, expense)
   else data.expenses.unshift(expense)
   month = expense.date.slice(0, 7)
