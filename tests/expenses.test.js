@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amountError, amountText, defaultExpenseDate, expenseImpact, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
+import { amountError, amountText, defaultExpenseDate, expenseImpact, extendSampleHistory, groupAmountInput, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from '../public/expenses.js'
 
 test('ringgit and fractional amounts convert to whole sen', () => {
   assert.equal(parseAmount('12'), 1200)
@@ -8,6 +8,29 @@ test('ringgit and fractional amounts convert to whole sen', () => {
   assert.equal(parseAmount('.09'), 9)
   assert.equal(parseAmount('0.10') + parseAmount('0.20'), 30)
   assert.equal(money(124850), 'RM 1,248.50')
+})
+
+test('typing inserts thousands separators and preserves the exact decimal text', () => {
+  let value = ''
+  const steps = ['7', '70', '700', '7,000', '70,000', '700,000', '7,000,000', '70,000,000',
+    '70,000,000.', '70,000,000.5', '70,000,000.50']
+  for (const [index, key] of [...'70000000.50'].entries()) {
+    const result = groupAmountInput(value + key)
+    assert.deepEqual(result, { value: steps[index], caret: steps[index].length })
+    value = result.value
+  }
+  assert.equal(parseAmount(value), 7000000050)
+  for (const text of ['', '.', '.0', '0.05', '123', '1,234.00', '12a', '12..0']) {
+    assert.deepEqual(groupAmountInput(text), { value: text, caret: text.length })
+  }
+})
+
+test('regrouping mid-edit keeps the caret next to the same digits', () => {
+  assert.deepEqual(groupAmountInput('1,2345.60', 5), { value: '12,345.60', caret: 5 })
+  assert.deepEqual(groupAmountInput('1234,567.89', 4), { value: '1,234,567.89', caret: 5 })
+  assert.deepEqual(groupAmountInput('1,23.05', 4), { value: '123.05', caret: 3 })
+  assert.deepEqual(groupAmountInput(',345', 0), { value: '345', caret: 0 })
+  assert.deepEqual(groupAmountInput('90071992547409.91'), { value: '90,071,992,547,409.91', caret: 21 })
 })
 
 test('invalid amounts cannot become expenses', () => {

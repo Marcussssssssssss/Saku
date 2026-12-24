@@ -1,4 +1,4 @@
-import { amountError, amountText, defaultExpenseDate, expenseImpact, extendSampleHistory, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
+import { amountError, amountText, defaultExpenseDate, expenseImpact, extendSampleHistory, groupAmountInput, isGroupedAmount, localDate, money, monthlyHistory, parseAmount, sampleData, shiftMonth, summarize, toCSV, yearlyHistory } from './expenses.js'
 
 const $ = selector => document.querySelector(selector)
 const storageKey = 'saku.v1'
@@ -371,13 +371,41 @@ function checkDate() {
   showError(dateInput, message)
 }
 
-// Keep the caret where the user put it. Format a separate preview as they type.
+function setupMoneyField(input, validate) {
+  const countCommas = value => value.match(/,/g)?.length ?? 0
+  let retainedCommas = 0
+  input.onbeforeinput = event => {
+    const { value, selectionStart: start, selectionEnd: end } = input
+    // Only regroup separators that were already present outside the selection.
+    retainedCommas = isGroupedAmount(value) ? countCommas(value.slice(0, start) + value.slice(end)) : 0
+    if (!retainedCommas || start !== end || event.isComposing) return
+    // Backspace and Delete beside an automatic comma should remove a digit.
+    if (event.inputType === 'deleteContentBackward' && value[start - 1] === ',') {
+      input.setSelectionRange(start - 2, start)
+    } else if (event.inputType === 'deleteContentForward' && value[start] === ',') {
+      input.setSelectionRange(start, start + 2)
+    }
+  }
+  input.oninput = input.oncompositionend = event => {
+    if (event.isComposing) return
+    // Validate new commas as entered. A pasted 12,50 must never become 1,250.
+    if (countCommas(input.value) <= retainedCommas) {
+      const { value, caret } = groupAmountInput(input.value, input.selectionStart)
+      if (input.value !== value) {
+        input.value = value
+        input.setSelectionRange(caret, caret)
+      }
+    }
+    retainedCommas = 0
+    validate()
+  }
+}
+
 function checkMoney(input, typing) {
   const error = amountError(input.value, typing)
   const value = typing ? input.value.replace(/\.$/, '') : input.value
   const amount = error ? null : parseAmount(value)
   showError(input, error)
-  $('#' + input.id + '-preview').textContent = amount >= 100000 ? money(amount) : ''
   return amount
 }
 
@@ -402,9 +430,10 @@ function checkExpense(typing = false) {
   return amount
 }
 
-amountInput.oninput = dateInput.oninput = () => checkExpense(true)
+setupMoneyField(amountInput, () => checkExpense(true))
+setupMoneyField(budgetInput, () => checkMoney(budgetInput, true))
+dateInput.oninput = () => checkExpense(true)
 dateInput.onfocus = checkDate
-budgetInput.oninput = () => checkMoney(budgetInput, true)
 
 function openExpense(item = null) {
   editing = item
@@ -412,7 +441,7 @@ function openExpense(item = null) {
   $('#form-title').textContent = item ? 'Edit expense' : 'Add expense'
   $('#save').textContent = item ? 'Save changes' : 'Add expense'
   $('#name').value = item?.name ?? ''
-  amountInput.value = item ? amountText(item.amount, false) : ''
+  amountInput.value = item ? amountText(item.amount) : ''
   $('#category').value = item?.category ?? 'Food & drinks'
   dateInput.value = item?.date ?? defaultExpenseDate(month)
   checkExpense(true)
@@ -445,7 +474,7 @@ $('#remove').onclick = () => {
 }
 
 $('#budget-edit').onclick = () => {
-  budgetInput.value = amountText(data.budget, false)
+  budgetInput.value = amountText(data.budget)
   checkMoney(budgetInput, true)
   $('#budget-dialog').showModal()
 }

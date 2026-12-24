@@ -148,11 +148,8 @@
       <label>Expense name
         <input id="name" required maxlength="60" autofocus autocomplete="off" pattern=".*\S.*" title="Enter an expense name">
       </label>
-      <div class="money-heading">
-        <label for="amount">Amount (RM)</label>
-        <span id="amount-preview" class="money-preview"></span>
-      </div>
-      <input id="amount" inputmode="decimal" required autocomplete="off" aria-describedby="amount-error amount-preview">
+      <label for="amount">Amount (RM)</label>
+      <input id="amount" inputmode="decimal" required autocomplete="off" aria-describedby="amount-error">
       <p id="amount-error" class="field-error" aria-live="polite"></p>
       <div class="fields">
         <label>Category <select id="category"></select></label>
@@ -180,11 +177,8 @@
         <h2 id="budget-title">Edit monthly budget</h2>
         <button class="icon close" type="button" aria-label="Close"><svg><use href="./icons.svg#close"/></svg></button>
       </div>
-      <div class="money-heading">
-        <label for="budget">Monthly budget (RM)</label>
-        <span id="budget-preview" class="money-preview"></span>
-      </div>
-      <input id="budget" inputmode="decimal" required autocomplete="off" autofocus aria-describedby="budget-error budget-preview budget-hint">
+      <label for="budget">Monthly budget (RM)</label>
+      <input id="budget" inputmode="decimal" required autocomplete="off" autofocus aria-describedby="budget-error budget-hint">
       <p id="budget-error" class="field-error" aria-live="polite"></p>
       <p id="budget-hint">This budget applies to every month. Your expenses stay in this browser. Please use sample data only.</p>
       <div class="dialog-buttons">

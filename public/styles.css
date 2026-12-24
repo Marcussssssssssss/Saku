@@ -503,18 +503,16 @@ input, select {
 }
 dialog label { margin-top: 16px; min-width: 0; }
 dialog input, dialog select { margin-top: 6px; }
-.money-heading, #impact {
+dialog input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
+#impact {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 10px;
   flex-wrap: wrap;
   margin-top: 16px;
-}
-.money-heading label { margin: 0; }
-.money-preview, #impact { font-size: 13px; font-variant-numeric: tabular-nums; }
-.money-preview { color: var(--primary); font-weight: 620; }
-#impact {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   padding: 10px 12px;
   border-radius: 9px;
   background: #f0f8f4;

@@ -4,12 +4,16 @@ function toSen(value) {
   return Number(ringgit.replaceAll(',', '') + sen.padEnd(2, '0'))
 }
 
+export function isGroupedAmount(value) {
+  return /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(value)
+}
+
 export function amountError(value, typing = false) {
   if (!value) return typing ? '' : 'Enter an amount.'
   if (/[^\d.,]/.test(value)) return 'Use digits for the amount, like 12.50 or 1,200.50.'
-  const [ringgit, sen, extra] = value.split('.')
+  const [, sen, extra] = value.split('.')
   if (extra !== undefined) return 'Use only one decimal point.'
-  if (sen?.includes(',') || (ringgit.includes(',') && !/^\d{1,3}(,\d{3})+$/.test(ringgit))) {
+  if (value.includes(',') && !isGroupedAmount(value)) {
     return 'Group thousands like 1,000 and use a dot for sen.'
   }
   if (sen?.length > 2) return 'Use up to two decimal places.'
@@ -25,6 +29,25 @@ export function amountError(value, typing = false) {
 export function parseAmount(input) {
   const value = input.trim()
   return amountError(value) ? null : toSen(value)
+}
+
+// Group just the ringgit digits. Leave the decimal point and typed sen intact.
+export function groupAmountInput(value, caret = value.length) {
+  const digits = value.replaceAll(',', '')
+  if (!/^\d*(\.\d*)?$/.test(digits)) return { value, caret }
+  const grouped = digits.replace(/^\d+/, whole => {
+    const first = whole.length % 3 || 3
+    return whole.slice(0, first) + whole.slice(first).replace(/\d{3}/g, ',$&')
+  })
+  if (value === grouped) return { value, caret }
+
+  // Anchor the cursor to the same digits when commas move on either side.
+  let left = value.slice(0, caret).replaceAll(',', '').length
+  let position = 0
+  while (left > 0) {
+    if (grouped[position++] !== ',') left--
+  }
+  return { value: grouped, caret: position }
 }
 
 const format = new Intl.NumberFormat('en-MY')
